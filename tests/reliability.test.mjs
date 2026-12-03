@@ -65,6 +65,19 @@ test('Markdown export omits hidden reasoning, raw tools and resumable session id
   for (const hidden of ['hidden-reasoning', 'raw-secret', 'raw-output', 'sensitive-session']) assert.ok(!markdown.includes(hidden))
   assert.equal(transcriptFilename('../../Bad:name'), 'bad-name.md')
 })
+test('usage filters use per-message models and preserve archived project history', () => {
+  const { usageRows } = load('src/shared/stats.ts')
+  const threads = [
+    { id: 'a', projectId: 'p', providerId: 'claude', archived: true, model: 'new-model', messages: [
+      { role: 'assistant', at: 1, model: 'old-model' }, { role: 'assistant', at: 2 }
+    ] },
+    { id: 'b', projectId: null, providerId: 'codex', messages: [{ role: 'assistant', at: 3, model: 'old-model' }] }
+  ]
+  assert.equal(usageRows(threads, 'all', 0, { projectId: 'p', model: 'old-model' }).length, 1)
+  assert.equal(usageRows(threads, 'all', 0, { model: 'new-model' }).length, 0)
+  assert.equal(usageRows(threads, 'all', 0, { model: null }).length, 1)
+  assert.equal(usageRows(threads, 'all', 0, { projectId: null })[0].threadId, 'b')
+})
 test('large previews are bounded and binary files are rejected', async () => {
   const root = mkdtempSync(join(tmpdir(), 'brickyard-preview-'))
   try {

@@ -12,8 +12,12 @@ const money = (n: number): string => n === 0 ? '$0.00' : n < 0.01 ? `$${n.toFixe
 export function UsageStats(): React.JSX.Element {
   const threads = useStore((s) => s.threads)
   const providers = useStore((s) => s.providers)
+  const projects = useStore((s) => s.projects)
   const [provider, setProvider] = useState('all')
   const [period, setPeriod] = useState('all')
+  const [project, setProject] = useState('all')
+  const [model, setModel] = useState('all')
+  const allRows = useMemo(() => usageRows(threads), [threads])
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60000)
@@ -23,10 +27,14 @@ export function UsageStats(): React.JSX.Element {
     const start = new Date(now)
     start.setHours(0, 0, 0, 0)
     const since = period === 'today' ? start.getTime() : period === 'all' ? 0 : now - Number(period) * 86400000
-    return usageRows(threads, provider, since)
-  }, [threads, provider, period, now])
+    return usageRows(threads, provider, since, {
+      projectId: project === 'all' ? undefined : project === 'none' ? null : project,
+      model: model === 'all' ? undefined : model === 'unknown' ? null : model
+    })
+  }, [threads, provider, period, now, project, model])
   const summary = summarizeUsage(rows)
-  const ids = [...new Set([...providers.map((p) => p.id), ...usageRows(threads).map((r) => r.providerId)])]
+  const ids = [...new Set([...providers.map((p) => p.id), ...allRows.map((r) => r.providerId)])]
+  const models = [...new Set(allRows.filter((r) => provider === 'all' || r.providerId === provider).map((r) => r.message.model).filter((m): m is string => !!m))]
   const name = (id: string): string => providers.find((p) => p.id === id)?.name ?? id
   const select = 'h-9 rounded-lg bg-raised px-3 text-xs text-fg ring-1 ring-line2 outline-none focus-visible:ring-ember'
   return (
@@ -40,13 +48,22 @@ export function UsageStats(): React.JSX.Element {
         <Button size="sm" className="ml-auto order-last" disabled={!rows.length} onClick={() => {
           downloadText('brickyard-usage.csv', usageCsv(rows), 'text/csv;charset=utf-8')
         }}>Export CSV</Button>
-        <select aria-label="Usage provider" value={provider} onChange={(e) => setProvider(e.target.value)} className={select}>
+        <select aria-label="Usage provider" value={provider} onChange={(e) => { setProvider(e.target.value); setModel('all') }} className={select}>
           <option value="all">All providers</option>
           {ids.map((id) => <option key={id} value={id}>{name(id)}</option>)}
+        </select>
+        <select aria-label="Usage project" value={project} onChange={(e) => setProject(e.target.value)} className={select}>
+          <option value="all">All projects</option><option value="none">No project</option>
+          {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        <select aria-label="Usage model" value={model} onChange={(e) => setModel(e.target.value)} className={select + ' max-w-full'}>
+          <option value="all">All models</option><option value="unknown">Model not reported</option>
+          {models.map((id) => <option key={id} value={id}>{id}</option>)}
         </select>
         <select aria-label="Usage period" value={period} onChange={(e) => setPeriod(e.target.value)} className={select}>
           <option value="all">All time</option><option value="today">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option>
         </select>
+        {(provider !== 'all' || period !== 'all' || project !== 'all' || model !== 'all') && <button className="rounded-lg px-2 text-xs text-fg2 outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-ember" onClick={() => { setProvider('all'); setPeriod('all'); setProject('all'); setModel('all') }}>Reset filters</button>}
       </div>
       <div className="grid grid-cols-2 gap-3" aria-live="polite">
         {[
