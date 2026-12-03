@@ -59,7 +59,7 @@ app.on('second-instance', () => {
   }
 })
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   electronApp.setAppUserModelId('dev.brickyard.app')
   ipcMain.handle('app:close-window', (event) => BrowserWindow.fromWebContents(event.sender)?.close())
   app.on('browser-window-created', (_, w) => optimizer.watchWindowShortcuts(w))
@@ -67,7 +67,7 @@ app.whenReady().then(() => {
   setKeyCheck((id) => id === 'nvidia' && hasKey('nvidia'))
   setCustomSource(() => listCustom())
   try {
-    for (const project of loadStore().projects) approveProjectRoot(project.path)
+    for (const project of loadStore().projects) await approveProjectRoot(project.path)
   } catch { /* the renderer displays a recoverable startup error */ }
   ipcMain.handle('custom:list', () => listCustom())
   ipcMain.handle('custom:test', (_e, baseURL: string, apiKey: string | null) => testCustom(String(baseURL ?? ''), apiKey ? String(apiKey) : null))
@@ -118,7 +118,7 @@ app.whenReady().then(() => {
     const win = BrowserWindow.fromWebContents(e.sender)
     const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory'], title: 'Open a Roblox project folder' })
     if (r.canceled || !r.filePaths[0]) return null
-    approveProjectRoot(r.filePaths[0])
+    await approveProjectRoot(r.filePaths[0])
     return { name: basename(r.filePaths[0]), path: r.filePaths[0] }
   })
   ipcMain.handle('agent:run', (e, req: RunRequest) => {
