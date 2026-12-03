@@ -1,6 +1,5 @@
 import { execFile } from 'child_process'
-import { readdir, open, realpath } from 'fs/promises'
-import { realpathSync, statSync } from 'fs'
+import { readdir, open, realpath, stat } from 'fs/promises'
 import { isAbsolute, join, relative, resolve } from 'path'
 import { promisify } from 'util'
 import type { DirEntry, GitChange } from '../shared/types'
@@ -12,10 +11,12 @@ const MAX = 400_000
 const approvedRoots = new Map<string, string>()
 
 /** Only the main process folder picker and saved project loader may approve roots. */
-export function approveProjectRoot(root: string): void {
+export async function approveProjectRoot(root: string): Promise<void> {
   try {
-    if (typeof root === 'string' && isAbsolute(root) && statSync(root).isDirectory())
-      approvedRoots.set(resolve(root), realpathSync(root))
+    // Use the same native async canonicalization for roots and targets. Mixing
+    // sync/async APIs can disagree on Windows short-name and junction aliases.
+    if (typeof root === 'string' && isAbsolute(root) && (await stat(root)).isDirectory())
+      approvedRoots.set(resolve(root), await realpath(root))
   } catch { /* removed or unavailable project */ }
 }
 

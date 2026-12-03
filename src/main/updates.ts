@@ -6,7 +6,7 @@
 import { app } from 'electron'
 import type { UpdateInfo } from '../shared/types'
 
-const REPO = 'izzyfrm/brickyard'
+const REPO = 'isaiahagi/brickyard'
 export const RELEASES_PAGE = `https://github.com/${REPO}/releases`
 
 interface Release {

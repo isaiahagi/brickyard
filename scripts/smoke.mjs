@@ -14,7 +14,8 @@ const profile = mkdtempSync(join(base, 'brickyard-smoke-'))
 const port = randomInt(20000, 30000)
 const env = { ...process.env }
 delete env.ELECTRON_RUN_AS_NODE
-const child = spawn(require('electron'), ['.', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`], { env, stdio: 'pipe' })
+const packagedExecutable = process.env.BRICKYARD_SMOKE_EXECUTABLE
+const child = spawn(packagedExecutable ?? require('electron'), [...(packagedExecutable ? [] : ['.']), `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`], { env, stdio: 'pipe' })
 let output = ''
 child.stderr.on('data', (chunk) => { output += chunk })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))

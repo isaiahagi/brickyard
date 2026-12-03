@@ -87,3 +87,18 @@ Implementation is in PR #3, stacked on the earlier documentation PR.
 - Startup validation deliberately refuses malformed snapshots; it is not a migration/repair tool.
 - Provider account flows, real credential encryption, full screen-reader coverage, physical native
   window-control interactions and cross-platform installers still need dedicated verification.
+
+## Beta 5 release preparation
+
+- Found two failing filesystem tests in the merged Windows CI run. Roots used synchronous
+  canonicalization while targets used asynchronous native canonicalization. Both now use
+  awaited `fs/promises.realpath`, including callers and test setup, to avoid Windows alias mismatch.
+- Pinned Electron to the lockfile's 44.11.1 and performed an isolated `npm ci` in the release worktree.
+- Re-ran 29 tests, error-level lint and the production build successfully.
+- Built `dist/Brickyard-Setup.exe` with NSIS; Authenticode status is `NotSigned`.
+- Ran the complete desktop smoke against the actual packaged `dist/win-unpacked/Brickyard.exe`
+  via `BRICKYARD_SMOKE_EXECUTABLE`. It passed with a disposable profile, including saved title
+  verification after guarded close. No installer was executed against the user's actual profile.
+- Production-only dependency audit: zero findings. Full development dependency audit:
+  17 findings (12 moderate, 4 high, 1 critical); not remediated or represented as safe here.
+- Version/package lock metadata and canonical GitHub update links were corrected for beta 5.
