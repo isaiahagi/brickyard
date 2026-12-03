@@ -29,6 +29,7 @@ function ThreadRow({ t }: { t: Thread }): React.JSX.Element {
         />
       )}
       <button
+        aria-label={`Open conversation ${t.title}`}
         onClick={() => open(t.id)}
         className={cn(
           'relative flex h-8 w-full items-center gap-2 rounded-[10px] pl-2 pr-8 text-left text-[13px] outline-none transition-colors',
@@ -115,7 +116,7 @@ export function Sidebar(): React.JSX.Element {
       </div>
 
       <div className="px-2.5 pb-2">
-        <Button onClick={() => newThread()} className="w-full justify-start gap-2 pl-2.5">
+        <Button aria-label="New conversation" onClick={() => newThread()} className="w-full justify-start gap-2 pl-2.5">
           <SquarePen className="text-fg2" /> New thread
           <kbd className="ml-auto font-mono text-[10px] text-fg3">Ctrl N</kbd>
         </Button>
@@ -151,7 +152,7 @@ export function Sidebar(): React.JSX.Element {
 
       <div className="shrink-0 space-y-px border-t border-line p-2.5">
         <div role="status" className="px-2 pb-1 text-[10px] text-fg3">{saveStatus === 'saving' ? 'Saving changes…' : saveStatus === 'saved' ? 'Saved on this device' : saveStatus === 'error' ? 'Not saved — retry above' : 'Stored on this device'}</div>
-        <button onClick={() => window.dispatchEvent(new Event('brickyard:commands'))} className="flex h-8 w-full items-center gap-2.5 rounded-[10px] px-2 text-[13px] text-fg2 outline-none hover:bg-white/[0.05] hover:text-fg focus-visible:ring-2 focus-visible:ring-ember/60"><Search className="size-3.5" /> Quick switch <kbd className="ml-auto font-mono text-[10px] text-fg3">Ctrl K</kbd></button>
+        <button aria-label="Quick switch" onClick={() => window.dispatchEvent(new Event('brickyard:commands'))} className="flex h-8 w-full items-center gap-2.5 rounded-[10px] px-2 text-[13px] text-fg2 outline-none hover:bg-white/[0.05] hover:text-fg focus-visible:ring-2 focus-visible:ring-ember/60"><Search className="size-3.5" /> Quick switch <kbd className="ml-auto font-mono text-[10px] text-fg3">Ctrl K</kbd></button>
         <button onClick={() => openSettings('usage')} className="flex h-8 w-full items-center gap-2.5 rounded-[10px] px-2 text-[13px] text-fg2 outline-none transition-colors hover:bg-white/[0.05] hover:text-fg focus-visible:ring-2 focus-visible:ring-ember/60">
           <Activity className="size-3.5" /> Usage & cost
         </button>

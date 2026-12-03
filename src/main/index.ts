@@ -61,6 +61,7 @@ app.on('second-instance', () => {
 
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('dev.brickyard.app')
+  ipcMain.handle('app:close-window', (event) => BrowserWindow.fromWebContents(event.sender)?.close())
   app.on('browser-window-created', (_, w) => optimizer.watchWindowShortcuts(w))
 
   setKeyCheck((id) => id === 'nvidia' && hasKey('nvidia'))

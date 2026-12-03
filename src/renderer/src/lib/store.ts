@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { useSettings } from './settings'
-import { saveComposerDraft } from './composer-drafts'
+import { discardComposerDraft } from './composer-drafts'
 import type {
   Access,
   AgentEvent,
@@ -265,7 +265,7 @@ export const useStore = create<State>((set, get) => ({
       set({ notice: 'Stop the active run before deleting its conversation.' })
       return
     }
-    saveComposerDraft(id, '')
+    discardComposerDraft(id)
     set((s) => ({ threads: s.threads.filter((t) => t.id !== id), activeId: s.activeId === id ? null : s.activeId }))
     persist(get)
   },

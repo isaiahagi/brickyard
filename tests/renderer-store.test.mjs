@@ -19,6 +19,10 @@ test('composer drafts remain separate and survive localStorage write failures in
   assert.equal(drafts.readComposerDraft('b'), 'Unsent B')
   drafts.saveComposerDraft('a', '')
   assert.equal(drafts.readComposerDraft('a'), '')
+  const version = drafts.composerDraftVersion('b')
+  drafts.discardComposerDraft('b')
+  drafts.saveComposerDraft('b', 'stale unmount cleanup', version)
+  assert.equal(drafts.readComposerDraft('b'), '')
 })
 
 test('startup failure is visible and retries do not duplicate stream subscriptions', async (t) => {

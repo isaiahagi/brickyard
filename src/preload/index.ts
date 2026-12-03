@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { AgentEvent, Api } from '../shared/types'
 
 const api: Api = {
+  closeWindow: () => ipcRenderer.invoke('app:close-window'),
   onBeforeClose: (cb) => {
     const listener = async (_event: unknown, token: string): Promise<void> => {
       let saved = false
