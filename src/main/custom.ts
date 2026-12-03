@@ -112,8 +112,14 @@ export async function saveCustom(
       return { ok: false, message: 'The endpoint listed no models. Type at least one model id.' }
   }
   const stored: Stored = { id, name, baseURL, models }
-  writeAll([...list.filter((p) => p.id !== id), stored])
-  if (input.apiKey !== undefined) setKey(keyName(id), input.apiKey || null)
+  // Do not leave a provider claiming it has a key when encryption fails.
+  if (input.apiKey !== undefined) setKey(keyName(id), input.apiKey?.trim() || null)
+  try {
+    writeAll([...list.filter((p) => p.id !== id), stored])
+  } catch (e) {
+    if (input.apiKey !== undefined) setKey(keyName(id), existingKey)
+    throw e
+  }
   return { ok: true, message: `${name} added.`, provider: { ...stored, hasKey: !!apiKey } }
 }
 
