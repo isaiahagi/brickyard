@@ -45,3 +45,45 @@ The original four modified source files were left untouched in the original work
 Implementation was isolated in `.worktrees/upgrade`. The required external Roblox vault could
 not be read or updated because filesystem access was denied; no Studio MCP tool was available.
 No Roblox gameplay or player-data code was changed.
+
+## Reliability/workspace follow-up — December 3, 2026
+
+Twenty additional focused commits bring the upgrade stack to **40 commits**, not 150.
+Implementation is in PR #3, stacked on the earlier documentation PR.
+
+### Verified locally
+
+- 29 automated tests pass across usage, main-process reliability and renderer state.
+  New cases cover IPC payloads, pending-run reservation/cancellation, unexpected discovery failure,
+  ordered async writes, discovery coalescing/invalidation, approved canonical roots, escaping
+  Windows junctions, bounded previews, NUL-delimited git names, backup recovery/corrupt-byte
+  preservation, startup retry/subscription counts, save retry, failed-run cleanup,
+  active-session configuration, independent drafts/stale cleanup, archive preservation,
+  transcript privacy, project/model attribution, daily zero-versus-unknown data and close acknowledgement.
+- Production build/TypeScript checks and error-level repository lint pass.
+- Three consecutive final built-Electron smoke runs passed with separate disposable profiles:
+  pin, rename, archive/restore, keyboard command-palette selection, unsent draft recovery after
+  switching, persisted usage/filtering/daily chart, provider preset, behavior/contrast settings,
+  960×640 viewport, and main-process close with final persisted title verification.
+- The latest synthetic usage screenshot was visually inspected. Provider/project/model/date
+  filters fit the compact viewport, cards are legible, and the chart/table area scrolls.
+- No paid requests, account authentication or live key storage were performed.
+
+### Bugs found during verification / remaining risks
+
+- Initial smoke selectors included SVG title text in button text. Explicit accessible labels
+  and a renderer-state assertion made the intended conversation actions unambiguous.
+- **Known shutdown bypass:** raw JavaScript `window.close()` did not consistently take the
+  BrowserWindow close/save path in this Windows Electron environment. The final smoke uses
+  the explicit main-process `closeWindow` route and passed repeatedly. This does not prove
+  arbitrary renderer close, OS shutdown, force-kill or crash safety. Do not claim universal
+  shutdown protection; further Electron close-path investigation remains.
+- Closing an active CLI can omit its final provider usage report. Stop it before closing when
+  final accounting matters. Linux process-tree cleanup and real multi-agent lifecycle remain untested.
+- Canonical-root checks block tested junction escapes, but do not claim race-free OS sandboxing
+  against another local process changing filesystem links between validation and opening.
+- Backups contain conversation content and tool results. They are not encrypted vaults and
+  may retain deleted messages. Use normal OS disk/account protection and manage backup retention.
+- Startup validation deliberately refuses malformed snapshots; it is not a migration/repair tool.
+- Provider account flows, real credential encryption, full screen-reader coverage, physical native
+  window-control interactions and cross-platform installers still need dedicated verification.
