@@ -1,4 +1,4 @@
-import { Activity, Folder, FolderPlus, Plus, Search, Settings, SquarePen, Trash2, X } from 'lucide-react'
+import { Activity, Folder, FolderPlus, Pin, Plus, Search, Settings, SquarePen, X } from 'lucide-react'
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { Thread } from '../../../shared/types'
@@ -6,13 +6,12 @@ import { Button } from '../components/ui/Button'
 import { Logo, ProviderMark, StatusDot } from '../components/ui/Marks'
 import { cn } from '../lib/cn'
 import { useStore } from '../lib/store'
-import { useSettings } from '../lib/settings'
+import { ThreadActions } from './ThreadActions'
 
 function ThreadRow({ t }: { t: Thread }): React.JSX.Element {
   const active = useStore((s) => s.activeId === t.id)
   const running = useStore((s) => !!s.running[t.id])
   const open = useStore((s) => s.openThread)
-  const del = useStore((s) => s.deleteThread)
   return (
     <motion.div
       layout="position"
@@ -45,16 +44,9 @@ function ThreadRow({ t }: { t: Thread }): React.JSX.Element {
           <ProviderMark id={t.providerId} size={16} />
         )}
         <span className="truncate">{t.title}</span>
+        {t.pinned && <Pin className="ml-auto size-3 shrink-0 text-ember-hi" aria-label="Pinned" />}
       </button>
-      <button
-        aria-label={`Delete ${t.title}`}
-        onClick={() => {
-          if (!useSettings.getState().confirmDelete || window.confirm(`Delete "${t.title}"? This also removes its usage history from local stats.`)) del(t.id)
-        }}
-        className="absolute right-1 top-1 grid size-6 place-items-center rounded-md text-fg3 opacity-0 outline-none transition-[opacity,color,background-color] hover:bg-white/10 hover:text-bad focus-visible:opacity-100 group-hover:opacity-100"
-      >
-        <Trash2 className="size-3.5" />
-      </button>
+      <div className="absolute right-1 top-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"><ThreadActions thread={t} /></div>
     </motion.div>
   )
 }
@@ -110,7 +102,7 @@ export function Sidebar(): React.JSX.Element {
   const term = query.trim().toLowerCase()
   const sorted = threads.filter((t) => !term || t.title.toLowerCase().includes(term) ||
     t.messages.some((m) => m.parts.some((p) => p.type === 'text' && p.text.toLowerCase().includes(term))))
-    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt)
   const loose = sorted.filter((t) => !t.projectId || !projects.some((p) => p.id === t.projectId))
   const ready = providers.filter((p) => p.installed && p.supported)
 

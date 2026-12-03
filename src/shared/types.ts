@@ -132,6 +132,8 @@ export interface Thread {
   sessionId: string | null
   messages: Message[]
   updatedAt: number
+  pinned?: boolean
+  archived?: boolean
 }
 
 export interface Project {

@@ -61,6 +61,8 @@ interface State {
   openThread(id: string | null): void
   newThread(projectId?: string | null): void
   deleteThread(id: string): void
+  renameThread(id: string, title: string): void
+  togglePin(id: string): void
   addProject(): Promise<void>
   removeProject(id: string): void
   configure(patch: Partial<Draft>): void
@@ -258,9 +260,22 @@ export const useStore = create<State>((set, get) => ({
   },
 
   deleteThread(id) {
+    if (get().running[id]) {
+      set({ notice: 'Stop the active run before deleting its conversation.' })
+      return
+    }
     saveComposerDraft(id, '')
-    if (get().running[id]) void window.api.cancel(id)
     set((s) => ({ threads: s.threads.filter((t) => t.id !== id), activeId: s.activeId === id ? null : s.activeId }))
+    persist(get)
+  },
+  renameThread(id, raw) {
+    const title = raw.trim().replace(/\s+/g, ' ').slice(0, 120)
+    if (!title) return
+    set((s) => ({ threads: s.threads.map((t) => t.id === id ? { ...t, title } : t) }))
+    persist(get)
+  },
+  togglePin(id) {
+    set((s) => ({ threads: s.threads.map((t) => t.id === id ? { ...t, pinned: !t.pinned } : t) }))
     persist(get)
   },
 

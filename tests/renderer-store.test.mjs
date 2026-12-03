@@ -75,3 +75,15 @@ test('rescan does not rewrite an open conversation and active runs lock configur
   assert.equal(store.getState().draft.providerId, 'codex')
   assert.equal(store.getState().threads[0].sessionId, 'session')
 })
+test('conversation metadata edits keep messages and block deletion during runs', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = storeWith({})
+  store.setState({ threads: [{ id: 't', title: 'Old', messages: [{ id: 'm' }] }], running: { t: true } })
+  store.getState().renameThread('t', '  New   name  ')
+  store.getState().togglePin('t')
+  store.getState().deleteThread('t')
+  const thread = store.getState().threads[0]
+  assert.equal(thread.title, 'New name')
+  assert.equal(thread.pinned, true)
+  assert.equal(thread.messages[0].id, 'm')
+})
