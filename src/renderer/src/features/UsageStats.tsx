@@ -5,6 +5,7 @@ import { usageCsv } from '../../../shared/usage-export'
 import { Button } from '../components/ui/Button'
 import { useStore } from '../lib/store'
 import { downloadText } from '../lib/download'
+import { UsageActivity } from './UsageActivity'
 
 const number = new Intl.NumberFormat()
 const money = (n: number): string => n === 0 ? '$0.00' : n < 0.01 ? `$${n.toFixed(5)}` : `$${n.toFixed(2)}`
@@ -73,6 +74,7 @@ export function UsageStats(): React.JSX.Element {
           ['Cached input', rows.some((r) => r.message.usage?.cacheReadTokens !== undefined) ? number.format(summary.cached) : 'Not reported']
         ].map(([label, value]) => <div key={label} className="lit rounded-xl p-4"><div className="text-xs text-fg2">{label}</div><div className="mt-2 break-words text-lg font-semibold tabular-nums tracking-tight">{value}</div></div>)}
       </div>
+      <UsageActivity rows={rows} now={now} />
       {rows.length === 0 ? <div className="rounded-xl border border-dashed border-line2 p-6 text-center text-xs text-fg2">No activity in this selection. Start a conversation with a connected provider.</div> : (
         <div className="overflow-hidden rounded-xl ring-1 ring-line">
           <table className="w-full text-left text-xs">

@@ -78,6 +78,19 @@ test('usage filters use per-message models and preserve archived project history
   assert.equal(usageRows(threads, 'all', 0, { model: null }).length, 1)
   assert.equal(usageRows(threads, 'all', 0, { projectId: null })[0].threadId, 'b')
 })
+test('daily activity distinguishes unknown days from reported zero and excludes future data', () => {
+  const { dailyUsage } = load('src/shared/daily-usage.ts')
+  const now = new Date(2026, 11, 3, 12).getTime()
+  const days = dailyUsage([
+    { message: { at: now, usage: { inputTokens: 0, outputTokens: 0 }, costUsd: 0 } },
+    { message: { at: now + 86400000, usage: { inputTokens: 999 } } }
+  ], now, 2)
+  assert.equal(days.length, 2)
+  assert.equal(days[0].tokens, null)
+  assert.equal(days[1].tokens, 0)
+  assert.equal(days[1].cost, 0)
+  assert.equal(days[1].turns, 1)
+})
 test('large previews are bounded and binary files are rejected', async () => {
   const root = mkdtempSync(join(tmpdir(), 'brickyard-preview-'))
   try {
