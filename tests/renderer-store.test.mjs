@@ -41,3 +41,26 @@ test('save errors retain in-memory data and retry clears the failure state', asy
   assert.equal(store.getState().saveStatus, 'saved')
   assert.equal(store.getState().saveError, null)
 })
+
+test('rejected run IPC clears running state while preserving the submitted prompt', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = storeWith({ run: async () => { throw new Error('IPC offline') } })
+  store.setState({ ready: true })
+  assert.equal(store.getState().send('Keep my prompt'), true)
+  await Promise.resolve()
+  const state = store.getState()
+  assert.equal(state.running[state.activeId], false)
+  assert.equal(state.threads[0].messages[0].parts[0].text, 'Keep my prompt')
+  assert.match(state.threads[0].messages[1].error, /could not be started/)
+})
+
+test('rescan does not rewrite an open conversation and active runs lock configuration', async () => {
+  const store = storeWith({ listProviders: async () => [{ id: 'codex', installed: true, supported: true }] })
+  const thread = { id: 't', providerId: 'claude', model: null, access: 'ask', sessionId: 'session', messages: [] }
+  store.setState({ activeId: 't', threads: [thread], running: { t: true } })
+  store.getState().configure({ providerId: 'codex' })
+  assert.equal(store.getState().threads[0].providerId, 'claude')
+  await store.getState().rescan()
+  assert.equal(store.getState().draft.providerId, 'codex')
+  assert.equal(store.getState().threads[0].sessionId, 'session')
+})

@@ -63,7 +63,7 @@ interface State {
   addProject(): Promise<void>
   removeProject(id: string): void
   configure(patch: Partial<Draft>): void
-  send(text: string): void
+  send(text: string): boolean
   cancel(): void
   onEvent(threadId: string, e: AgentEvent): void
 }
@@ -215,7 +215,11 @@ export const useStore = create<State>((set, get) => ({
     const ok = (id: ProviderId): boolean => providers.some((p) => p.id === id && p.installed && p.supported)
     if (!ok(d.providerId)) {
       const first = providers.find((p) => p.installed && p.supported)
-      if (first) get().configure({ providerId: first.id, model: null })
+      if (first) {
+        const draft = { ...get().draft, providerId: first.id, model: null }
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+        set({ draft })
+      }
     }
     } catch {
       set({ notice: 'Provider discovery failed. Your existing connections were kept. Try Rescan in Settings → Agents.' })
@@ -281,6 +285,10 @@ export const useStore = create<State>((set, get) => ({
   /** Changes the open thread if there is one, and always the default for new threads. */
   configure(patch) {
     const { activeId } = get()
+    if (activeId && get().running[activeId]) {
+      set({ notice: 'Stop the active run before changing its provider, model or access.' })
+      return
+    }
     set((s) => {
       const draft = { ...s.draft, ...patch }
       localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
@@ -306,10 +314,10 @@ export const useStore = create<State>((set, get) => ({
 
   send(text) {
     const prompt = text.trim()
-    if (!prompt) return
+    if (!prompt || !get().ready) return false
     const s = get()
     let thread = s.threads.find((t) => t.id === s.activeId)
-    if (thread && s.running[thread.id]) return
+    if (thread && s.running[thread.id]) return false
     if (!thread) {
       thread = {
         id: uid(),
@@ -347,12 +355,16 @@ export const useStore = create<State>((set, get) => ({
       access: updated.access,
       studioMcp: s.studioMcp && !!info?.studioMcp && !!s.studio?.mcpInstalled,
       delegate: useSettings.getState().delegate
+    }).catch(() => {
+      get().onEvent(updated.id, { kind: 'error', message: 'The agent request could not be started. Check your connection settings and try again.' })
+      get().onEvent(updated.id, { kind: 'done' })
     })
+    return true
   },
 
   cancel() {
     const id = get().activeId
-    if (id && get().running[id]) void window.api.cancel(id)
+    if (id && get().running[id]) void window.api.cancel(id).catch(() => set({ notice: 'Could not send the stop request. The agent may still be running.' }))
   },
 
   onEvent(threadId, e) {

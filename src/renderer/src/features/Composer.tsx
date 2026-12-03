@@ -422,8 +422,7 @@ export function Composer({ autoFocusKey }: { autoFocusKey: string }): React.JSX.
 
   const submit = (): void => {
     if (running || !text.trim()) return
-    send(text)
-    setText('')
+    if (send(text)) setText('')
   }
 
   // Starter prompts dispatch this to fill the box.
