@@ -3,14 +3,16 @@ import { reportedNumber } from './usage'
 
 export interface UsageRow {
   threadId: string
+  projectId: string | null
   providerId: string
   message: Message
 }
 
-export function usageRows(threads: Thread[], provider = 'all', since = 0): UsageRow[] {
-  return threads.flatMap((t) => t.messages
-    .filter((m) => m.role === 'assistant' && m.at >= since && (provider === 'all' || (m.providerId ?? t.providerId) === provider))
-    .map((message) => ({ threadId: t.id, providerId: message.providerId ?? t.providerId, message })))
+export function usageRows(threads: Thread[], provider = 'all', since = 0, filter: { projectId?: string | null; model?: string | null } = {}): UsageRow[] {
+  return threads.filter((t) => filter.projectId === undefined || t.projectId === filter.projectId).flatMap((t) => t.messages
+    .filter((m) => m.role === 'assistant' && m.at >= since && (provider === 'all' || (m.providerId ?? t.providerId) === provider) &&
+      (filter.model === undefined || (m.model ?? null) === filter.model))
+    .map((message) => ({ threadId: t.id, projectId: t.projectId, providerId: message.providerId ?? t.providerId, message })))
 }
 
 export function summarizeUsage(rows: UsageRow[]): {

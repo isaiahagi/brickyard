@@ -22,6 +22,10 @@ they are not returned to the renderer or uploaded to a Brickyard service.
   coverage counts and filtered CSV export. Missing data is never treated as free usage.
 - **More control**: new-thread access defaults, reply usage visibility, deletion confirmation,
   higher contrast and conversation search.
+- **Workspace tools**: Ctrl+K quick switch, per-conversation drafts, rename/pin/archive/restore,
+  and readable Markdown exports that omit hidden thinking and raw tool payloads.
+- **Data protection**: validated conversation snapshots, last-known-good backups, damaged-file
+  preservation, visible save failures, retry, and a guarded main-process close route.
 
 ## Connect a provider
 
@@ -56,7 +60,8 @@ spending controls before using paid models. Brickyard does not supply credits.
 ## Usage accounting
 
 Open **Usage & cost** in the sidebar. Filter by provider (including previously used/removed
-providers), Today, Last 7 days, Last 30 days or All time. Export uses the same filters.
+providers), project, original reply model, Today, Last 7 days, Last 30 days or All time.
+Export uses the same filters. A 14-day activity chart includes an expandable exact-values table.
 Today follows your local timezone; 7/30 days are rolling windows.
 
 - Counts come from CLI events, not text-length estimates. Claude, Codex and Gemini final usage
@@ -67,6 +72,32 @@ Today follows your local timezone; 7/30 days are rolling windows.
 - This is local conversation analytics, not an independent billing ledger. Deleted conversations,
   activity on other devices/apps and some delegated calls are excluded. Old conversations
   without token metadata cannot be backfilled.
+
+## Organize your workspace
+
+- **Ctrl+K** opens Quick switch. Type an action or conversation title, use arrow keys and Enter,
+  or click a result. Archived conversations can also be opened from this list.
+- Hover/focus a conversation's **…** button to rename, pin, archive, restore, export or delete it.
+  Archiving keeps messages and usage; deletion removes them. Stop a running turn before archiving
+  or deleting it. Pinned conversations sort first within their project.
+- Unsent messages are kept separately for each conversation and the new-thread composer.
+  Drafts are local text in browser storage, **not encrypted secrets**. Do not put API keys in prompts.
+  If browser storage is full/unavailable, drafts remain in memory for the current session only.
+- **Export Markdown** includes visible text, errors and provider/model/cost labels. It intentionally
+  excludes hidden thinking, raw tools and session IDs; it is not a full restorable backup.
+
+## Saving and recovery
+
+The sidebar reports saving/saved status. If a save fails, keep the window open and use
+**Retry save**. A good existing snapshot is copied to `brickyard-store.json.bak` before replacement.
+If the primary file is damaged but its backup validates, Brickyard loads the backup and shows a
+notice. On the next save it preserves the damaged file as `brickyard-store.json.corrupt-<timestamp>`.
+If neither file is readable, startup offers retry rather than writing an empty replacement.
+Back up your data folder before manual repair.
+
+Normal main-process window closure requests a final save and prompts if it cannot confirm one.
+This cannot protect against crashes, forced process termination or every renderer-triggered
+shutdown path. Stop active turns before closing if you need their final usage reports.
 
 ## Requirements
 
@@ -98,6 +129,8 @@ Windows CI runs tests, error-level lint and the production build.
 Formatting warnings remain in the existing repository; `--quiet` does not claim they are resolved.
 
 See [verification notes](docs/upgrade-verification.md) for what has and has not been tested.
+The current [product roadmap](docs/product-roadmap.md) tracks the 150-commit goal without treating
+commit count as a substitute for tested features.
 
 ## Build the installer
 

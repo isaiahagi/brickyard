@@ -132,6 +132,8 @@ export interface Thread {
   sessionId: string | null
   messages: Message[]
   updatedAt: number
+  pinned?: boolean
+  archived?: boolean
 }
 
 export interface Project {
@@ -143,6 +145,8 @@ export interface Project {
 export interface StoreData {
   projects: Project[]
   threads: Thread[]
+  /** Ephemeral recovery notice returned by main; not conversation content. */
+  recoveryWarning?: string
 }
 
 export interface DirEntry {
@@ -157,6 +161,8 @@ export interface GitChange {
 }
 
 export interface Api {
+  closeWindow(): Promise<void>
+  onBeforeClose(cb: () => Promise<boolean>): () => void
   listProviders(): Promise<ProviderStatus[]>
   studioStatus(): Promise<StudioStatus>
   appInfo(): Promise<{ version: string; dataDir: string }>
