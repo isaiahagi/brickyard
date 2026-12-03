@@ -9,6 +9,7 @@ import { getKey } from './keys'
 import { customModels } from './custom'
 import { isCustomId } from '../shared/types'
 import { cachedProvider, resolveLaunch } from './providers'
+import { validProviderId } from '../shared/validation'
 
 const run = promisify(execFile)
 
@@ -102,15 +103,31 @@ export async function freeOpenCodeModel(): Promise<string | null> {
   return free[0]?.id ?? null
 }
 
-const cache = new Map<ProviderId, ModelInfo[]>()
+const cache = new Map<ProviderId, { at: number; models: ModelInfo[] }>()
+const pending = new Map<ProviderId, Promise<ModelInfo[]>>()
+
+export function invalidateModels(id: ProviderId): void {
+  cache.delete(id)
+  pending.delete(id)
+}
 
 export async function listModels(id: ProviderId, refresh = false): Promise<ModelInfo[]> {
-  if (!refresh && cache.has(id)) return cache.get(id)!
-  try {
-    const list = (isCustomId(id) ? await customModels(id) : await LOADERS[id]?.()) ?? []
-    if (list.length) cache.set(id, list)
-    return list
-  } catch {
-    return []
-  }
+  if (!validProviderId(id)) return []
+  const saved = cache.get(id)
+  if (!refresh && saved && Date.now() - saved.at < 5 * 60 * 1000) return saved.models
+  const existing = pending.get(id)
+  if (existing) return existing
+  const task = Promise.resolve().then(async () => {
+    try {
+      const models = (isCustomId(id) ? await customModels(id) : await LOADERS[id]?.()) ?? []
+      if (pending.get(id) === task) cache.set(id, { at: Date.now(), models })
+      return models
+    } catch {
+      return []
+    } finally {
+      if (pending.get(id) === task) pending.delete(id)
+    }
+  })
+  pending.set(id, task)
+  return task
 }

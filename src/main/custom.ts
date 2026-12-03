@@ -10,6 +10,7 @@ import type { CustomProvider, CustomProviderInput, ModelInfo } from '../shared/t
 import { openAIModels } from './hosted'
 import { getKey, setKey } from './keys'
 import { cleanProviderURL as cleanURL } from '../shared/provider-url'
+import { serialQueue } from './serial'
 
 interface Stored {
   id: `custom-${string}`
@@ -21,11 +22,16 @@ interface Stored {
 const file = (): string => join(app.getPath('userData'), 'custom-providers.json')
 const keyName = (id: string): string => `custom:${id}`
 
-function readAll(): Stored[] {
+function readAll(strict = false): Stored[] {
   try {
     const d = existsSync(file()) ? JSON.parse(readFileSync(file(), 'utf8')) : []
-    return Array.isArray(d) ? d : []
+    if (!Array.isArray(d) || d.some((p) => !p || typeof p.name !== 'string' ||
+      typeof p.id !== 'string' || !/^custom-[a-z0-9-]{1,80}$/.test(p.id) ||
+      !cleanURL(p.baseURL) || !Array.isArray(p.models) || p.models.some((m: unknown) => typeof m !== 'string')))
+      throw new Error('Invalid provider store')
+    return d
   } catch {
+    if (strict) throw new Error('The provider store could not be read. It was left untouched; back it up before repairing it.')
     return []
   }
 }
@@ -83,7 +89,13 @@ export async function testCustom(
   }
 }
 
-export async function saveCustom(
+const mutate = serialQueue()
+
+export function saveCustom(input: CustomProviderInput): Promise<{ ok: boolean; message: string; provider?: CustomProvider }> {
+  return mutate(() => saveCustomUnlocked(input))
+}
+
+async function saveCustomUnlocked(
   input: CustomProviderInput
 ): Promise<{ ok: boolean; message: string; provider?: CustomProvider }> {
   if (!input || typeof input.name !== 'string' || !Array.isArray(input.models) ||
@@ -98,7 +110,7 @@ export async function saveCustom(
   const models = [
     ...new Set(input.models.map((m) => m.trim()).filter((m) => /^[\w.\-/:#[\]@]+$/.test(m)))
   ]
-  const list = readAll()
+  const list = readAll(true)
   let id = input.id ?? (`custom-${slug(name)}` as const)
   if (!input.id)
     for (let n = 2; list.some((p) => p.id === id); n++) id = `custom-${slug(name)}-${n}`
@@ -127,9 +139,19 @@ export async function saveCustom(
   return { ok: true, message: `${name} added.`, provider: { ...stored, hasKey: !!apiKey } }
 }
 
-export function removeCustom(id: string): void {
-  writeAll(readAll().filter((p) => p.id !== id))
-  setKey(keyName(id), null)
+export function removeCustom(id: string): Promise<void> {
+  return mutate(() => {
+    if (!/^custom-[a-z0-9-]{1,80}$/.test(id)) throw new Error('Invalid provider id.')
+    const list = readAll(true)
+    const previousKey = getKey(keyName(id))
+    setKey(keyName(id), null)
+    try {
+      writeAll(list.filter((p) => p.id !== id))
+    } catch (e) {
+      setKey(keyName(id), previousKey)
+      throw e
+    }
+  })
 }
 
 /** Models for a custom provider: what the endpoint lists, plus anything typed by hand. */

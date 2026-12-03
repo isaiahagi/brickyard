@@ -21,6 +21,7 @@ import { Popover } from '../components/ui/Overlays'
 import { cn } from '../lib/cn'
 import { useSettings } from '../lib/settings'
 import { useConfig, useStore } from '../lib/store'
+import { composerDraftVersion, readComposerDraft, saveComposerDraft } from '../lib/composer-drafts'
 
 const chip =
   'flex h-7 items-center gap-1.5 rounded-lg px-2 text-xs text-fg2 outline-none transition-[background-color,color,transform] duration-150 hover:bg-white/[0.07] hover:text-fg active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ember/60 data-[popup-open]:bg-white/[0.07] data-[popup-open]:text-fg'
@@ -401,12 +402,27 @@ function StudioToggle(): React.JSX.Element | null {
 }
 
 export function Composer({ autoFocusKey }: { autoFocusKey: string }): React.JSX.Element {
-  const [text, setText] = useState('')
+  const [text, setText] = useState(() => readComposerDraft(autoFocusKey))
+  const latestDraft = useRef(text)
+  const draftVersion = useRef(composerDraftVersion(autoFocusKey))
   const ref = useRef<HTMLTextAreaElement>(null)
   const running = useStore((s) => (s.activeId ? !!s.running[s.activeId] : false))
   const { send, cancel } = useStore.getState()
   const sendKey = useSettings((s) => s.sendKey)
   const providerId = useConfig().providerId
+  useEffect(() => {
+    latestDraft.current = text
+    const timer = setTimeout(() => saveComposerDraft(autoFocusKey, text, draftVersion.current), 250)
+    return () => clearTimeout(timer)
+  }, [text, autoFocusKey])
+  useEffect(() => {
+    const flush = (): void => saveComposerDraft(autoFocusKey, latestDraft.current, draftVersion.current)
+    window.addEventListener('beforeunload', flush)
+    return () => {
+      flush()
+      window.removeEventListener('beforeunload', flush)
+    }
+  }, [autoFocusKey])
 
   useEffect(() => {
     ref.current?.focus()
@@ -422,8 +438,11 @@ export function Composer({ autoFocusKey }: { autoFocusKey: string }): React.JSX.
 
   const submit = (): void => {
     if (running || !text.trim()) return
-    send(text)
-    setText('')
+    if (send(text)) {
+      latestDraft.current = ''
+      saveComposerDraft(autoFocusKey, '')
+      setText('')
+    }
   }
 
   // Starter prompts dispatch this to fill the box.
@@ -441,6 +460,7 @@ export function Composer({ autoFocusKey }: { autoFocusKey: string }): React.JSX.
       <textarea
         ref={ref}
         rows={1}
+        aria-label="Message"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {

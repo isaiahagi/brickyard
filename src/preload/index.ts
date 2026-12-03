@@ -2,6 +2,16 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { AgentEvent, Api } from '../shared/types'
 
 const api: Api = {
+  closeWindow: () => ipcRenderer.invoke('app:close-window'),
+  onBeforeClose: (cb) => {
+    const listener = async (_event: unknown, token: string): Promise<void> => {
+      let saved = false
+      try { saved = await cb() } catch { /* keep-open confirmation follows in main */ }
+      ipcRenderer.send('app:close-result', token, saved)
+    }
+    ipcRenderer.on('app:prepare-close', listener)
+    return () => ipcRenderer.removeListener('app:prepare-close', listener)
+  },
   listProviders: () => ipcRenderer.invoke('providers:list'),
   studioStatus: () => ipcRenderer.invoke('studio:status'),
   appInfo: () => ipcRenderer.invoke('app:info'),

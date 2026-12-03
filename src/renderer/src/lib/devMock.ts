@@ -29,6 +29,8 @@ export function installDevMock(): void {
   let listener: ((id: string, e: AgentEvent) => void) | null = null
   const cancelled = new Set<string>()
   const api: Api = {
+    closeWindow: async () => {},
+    onBeforeClose: () => () => {},
     listProviders: async () => {
       await sleep(300)
       return [

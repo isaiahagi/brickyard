@@ -11,6 +11,8 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { applySettings, useSettings } from './lib/settings'
 import { RightPanel } from './features/RightPanel'
 import { Sidebar } from './features/Sidebar'
+import { AppNotices } from './features/AppNotices'
+import { CommandPalette } from './features/CommandPalette'
 
 const PANELS: { id: PanelTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'files', label: 'Files', icon: FolderTree },
@@ -60,12 +62,18 @@ function TopBar(): React.JSX.Element {
 
 export default function App(): React.JSX.Element {
   const ready = useStore((s) => s.ready)
+  const startupError = useStore((s) => s.startupError)
   const panel = useStore((s) => s.panel)
   const reduceMotion = useSettings((s) => s.reduceMotion)
 
   useEffect(() => {
     applySettings(useSettings.getState())
     void useStore.getState().init()
+    const offClose = window.api.onBeforeClose(async () => {
+      if (!useStore.getState().ready) return true
+      await useStore.getState().saveNow()
+      return useStore.getState().saveError === null
+    })
     const onKey = (e: KeyboardEvent): void => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
         e.preventDefault()
@@ -76,7 +84,10 @@ export default function App(): React.JSX.Element {
       }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      offClose()
+      window.removeEventListener('keydown', onKey)
+    }
   }, [])
 
   return (
@@ -85,8 +96,14 @@ export default function App(): React.JSX.Element {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar />
+        <AppNotices />
         <div className="flex min-h-0 flex-1 pb-2 pr-2">
-          <main className="stage relative min-w-0 flex-1 overflow-hidden rounded-2xl">{ready && (
+           <main className="stage relative min-w-0 flex-1 overflow-hidden rounded-2xl">{!ready && <div className="flex h-full items-center justify-center p-8">
+             <div role={startupError ? 'alert' : 'status'} className="max-w-md text-center">
+               <h1 className="text-lg font-semibold">{startupError ? 'Your data needs attention' : 'Opening your workspace…'}</h1>
+               {startupError && <><p className="mt-3 text-sm leading-relaxed text-fg2">{startupError}</p><button onClick={() => void useStore.getState().init()} className="lit mt-4 rounded-lg px-4 py-2 outline-none focus-visible:ring-2 focus-visible:ring-ember">Retry loading</button></>}
+             </div>
+           </div>}{ready && (
               <ErrorBoundary>
                 <Chat />
               </ErrorBoundary>
@@ -110,6 +127,7 @@ export default function App(): React.JSX.Element {
         </div>
       </div>
       <SettingsDialog />
+      <CommandPalette />
       <UpdateToast />
     </div>
     </MotionConfig>
