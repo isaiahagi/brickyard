@@ -103,6 +103,10 @@ export async function saveCustom(
   if (!input.id)
     for (let n = 2; list.some((p) => p.id === id); n++) id = `custom-${slug(name)}-${n}`
   const existingKey = getKey(keyName(id))
+  const previous = list.find((p) => p.id === id)
+  if (input.id && !previous) return { ok: false, message: 'This provider no longer exists. Add it again.' }
+  if (previous && previous.baseURL !== baseURL && existingKey && input.apiKey === undefined)
+    return { ok: false, message: 'The endpoint changed. Re-enter its API key or explicitly remove the old key before saving.' }
   const apiKey = input.apiKey === undefined ? existingKey : input.apiKey
   // Without any model the provider is unusable, so require the endpoint to list some or the user to type them.
   if (!models.length) {

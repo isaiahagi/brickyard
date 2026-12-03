@@ -169,6 +169,7 @@ export const useStore = create<State>((set, get) => ({
 
   async rescan() {
     set({ scanning: true })
+    try {
     const providers = await window.api.listProviders()
     set({ providers, scanning: false })
     // If the saved default isn't usable, fall to the first provider that is.
@@ -177,6 +178,9 @@ export const useStore = create<State>((set, get) => ({
     if (!ok(d.providerId)) {
       const first = providers.find((p) => p.installed && p.supported)
       if (first) get().configure({ providerId: first.id, model: null })
+    }
+    } finally {
+      set({ scanning: false })
     }
   },
 

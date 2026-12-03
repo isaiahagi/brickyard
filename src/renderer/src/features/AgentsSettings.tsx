@@ -166,12 +166,18 @@ function NvidiaKey(): React.JSX.Element {
   const save = async (value: string | null): Promise<void> => {
     setBusy(true)
     setNote(null)
+    try {
     const r = await window.api.setKey('nvidia', value)
     setNote(r)
     setBusy(false)
     if (r.ok) {
       setKey('')
       void rescan()
+    }
+    } catch {
+      setNote({ ok: false, message: 'Could not save the key. Try again.' })
+    } finally {
+      setBusy(false)
     }
   }
   return (
@@ -231,11 +237,17 @@ function CustomForm({ onDone, existing }: { onDone: () => void; existing?: Custo
 
   const test = async (): Promise<void> => {
     setBusy('test')
-    setNote(await window.api.testCustom(baseURL, apiKey || null))
-    setBusy(null)
+    try {
+      setNote(await window.api.testCustom(baseURL, apiKey || null))
+    } catch {
+      setNote({ ok: false, message: 'Connection check failed. Check the endpoint and try again.' })
+    } finally {
+      setBusy(null)
+    }
   }
   const save = async (): Promise<void> => {
     setBusy('save')
+    try {
     const r = await window.api.saveCustom({
       id: existing?.id,
       name,
@@ -248,6 +260,11 @@ function CustomForm({ onDone, existing }: { onDone: () => void; existing?: Custo
     if (r.ok) {
       await rescan()
       onDone()
+    }
+    } catch {
+      setNote({ ok: false, message: 'Could not finish saving. Rescan to check its status before trying again.' })
+    } finally {
+      setBusy(null)
     }
   }
 
@@ -342,12 +359,12 @@ function CustomForm({ onDone, existing }: { onDone: () => void; existing?: Custo
         <Button size="sm" disabled={!!busy || !baseURL.trim()} onClick={() => void test()}>
           {busy === 'test' ? 'Testing…' : 'Test connection'}
         </Button>
-        <Button size="sm" variant="ghost" className="ml-auto" onClick={onDone}>
+        <Button size="sm" variant="ghost" className="ml-auto" disabled={!!busy} onClick={onDone}>
           Cancel
         </Button>
       </div>
       <p className="text-[11px] leading-snug text-fg3">
-        Runs through OpenCode, so it needs OpenCode installed. The key is encrypted with Windows.
+        Tests only the model list using the key typed above, not a saved key. Model lists may be public; this does not prove chat access. Runs through OpenCode, which must be installed. Keys use OS encryption.
         Pick models that support tool calling, or the agent cannot edit files.
       </p>
     </motion.div>
