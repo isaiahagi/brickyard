@@ -26,6 +26,7 @@ interface Draft {
 
 interface State {
   ready: boolean
+  startupError: string | null
   saveStatus: 'idle' | 'saving' | 'saved' | 'error'
   saveError: string | null
   notice: string | null
@@ -81,6 +82,7 @@ function loadDraft(): Draft {
 }
 
 let initStarted = false
+let eventsSubscribed = false
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 let saveVersion = 0
 async function flushStore(get: () => State, version: number): Promise<void> {
@@ -151,6 +153,7 @@ function applyEvent(t: Thread, e: AgentEvent): Thread {
 
 export const useStore = create<State>((set, get) => ({
   ready: false,
+  startupError: null,
   saveStatus: 'idle',
   saveError: null,
   notice: null,
@@ -180,17 +183,26 @@ export const useStore = create<State>((set, get) => ({
     // StrictMode mounts twice in dev; a second listener would duplicate every streamed token.
     if (initStarted) return
     initStarted = true
-    window.api.onAgentEvent((id, e) => get().onEvent(id, e))
-    const [data, studio] = await Promise.all([window.api.loadStore(), window.api.studioStatus()])
-    set({ projects: data.projects, threads: data.threads, studio, ready: true })
+    set({ startupError: null })
+    try {
+    if (!eventsSubscribed) {
+      window.api.onAgentEvent((id, e) => get().onEvent(id, e))
+      eventsSubscribed = true
+    }
+    const [data, studio] = await Promise.all([window.api.loadStore(), window.api.studioStatus().catch(() => null)])
+    set({ projects: data.projects, threads: data.threads, studio, ready: true, notice: data.recoveryWarning ?? null })
     void get().rescan()
-    setInterval(() => void window.api.studioStatus().then((s) => set({ studio: s })), 5000)
+    setInterval(() => void window.api.studioStatus().then((s) => set({ studio: s })).catch(() => set({ studio: null })), 5000)
     // Check shortly after launch, then every six hours. GitHub allows 60 unauthenticated calls an hour.
     const auto = (): void => {
       if (useSettings.getState().updateCheck) void get().checkUpdate()
     }
     setTimeout(auto, 4000)
     setInterval(auto, 6 * 60 * 60 * 1000)
+    } catch {
+      initStarted = false
+      set({ startupError: 'Your conversation storage could not be loaded. No empty replacement was saved. Back up the data folder before repairing it, then retry.' })
+    }
   },
 
   async rescan() {
@@ -205,6 +217,8 @@ export const useStore = create<State>((set, get) => ({
       const first = providers.find((p) => p.installed && p.supported)
       if (first) get().configure({ providerId: first.id, model: null })
     }
+    } catch {
+      set({ notice: 'Provider discovery failed. Your existing connections were kept. Try Rescan in Settings → Agents.' })
     } finally {
       set({ scanning: false })
     }
@@ -212,9 +226,13 @@ export const useStore = create<State>((set, get) => ({
 
   setPanel: (panel) => set({ panel }),
   async checkUpdate() {
+    try {
     const r = await window.api.checkUpdate()
     if (!r.error) set({ update: r.update })
     return r
+    } catch {
+      return { current: '', update: null, error: 'Could not check for updates. Try again later.' }
+    }
   },
   dismissUpdate(version) {
     localStorage.setItem('brickyard.dismissedUpdate', version)

@@ -61,6 +61,7 @@ function TopBar(): React.JSX.Element {
 
 export default function App(): React.JSX.Element {
   const ready = useStore((s) => s.ready)
+  const startupError = useStore((s) => s.startupError)
   const panel = useStore((s) => s.panel)
   const reduceMotion = useSettings((s) => s.reduceMotion)
 
@@ -88,7 +89,12 @@ export default function App(): React.JSX.Element {
         <TopBar />
         <AppNotices />
         <div className="flex min-h-0 flex-1 pb-2 pr-2">
-          <main className="stage relative min-w-0 flex-1 overflow-hidden rounded-2xl">{ready && (
+           <main className="stage relative min-w-0 flex-1 overflow-hidden rounded-2xl">{!ready && <div className="flex h-full items-center justify-center p-8">
+             <div role={startupError ? 'alert' : 'status'} className="max-w-md text-center">
+               <h1 className="text-lg font-semibold">{startupError ? 'Your data needs attention' : 'Opening your workspace…'}</h1>
+               {startupError && <><p className="mt-3 text-sm leading-relaxed text-fg2">{startupError}</p><button onClick={() => void useStore.getState().init()} className="lit mt-4 rounded-lg px-4 py-2 outline-none focus-visible:ring-2 focus-visible:ring-ember">Retry loading</button></>}
+             </div>
+           </div>}{ready && (
               <ErrorBoundary>
                 <Chat />
               </ErrorBoundary>
