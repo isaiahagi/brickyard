@@ -4,7 +4,7 @@ import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import type { ProviderId, RunRequest, StoreData } from '../shared/types'
 import { cancelAll, cancelRun, runTurn } from './agents'
 import { gitChanges, gitDiff, listDir, readText } from './files'
-import { listModels } from './models'
+import { invalidateModels, listModels } from './models'
 import { checkNvidiaKey } from './hosted'
 import { listCustom, removeCustom, saveCustom, testCustom } from './custom'
 import type { CustomProviderInput } from '../shared/types'
@@ -67,12 +67,17 @@ app.whenReady().then(() => {
   ipcMain.handle('custom:test', (_e, baseURL: string, apiKey: string | null) => testCustom(String(baseURL ?? ''), apiKey ? String(apiKey) : null))
   ipcMain.handle('custom:save', async (_e, input: CustomProviderInput) => {
     try {
-      return await saveCustom(input)
+      const result = await saveCustom(input)
+      if (result.provider) invalidateModels(result.provider.id)
+      return result
     } catch (e) {
       return { ok: false, message: (e as Error).message }
     }
   })
-  ipcMain.handle('custom:remove', (_e, id: string) => removeCustom(String(id)))
+  ipcMain.handle('custom:remove', async (_e, id: string) => {
+    await removeCustom(String(id))
+    if (validProviderId(id)) invalidateModels(id)
+  })
   ipcMain.handle('providers:list', () => detectProviders())
   ipcMain.handle('keys:test', (_e, _name: 'nvidia', key: string) => checkNvidiaKey(String(key ?? '').trim()))
   ipcMain.handle('keys:set', async (_e, name: 'nvidia', key: string | null) => {
@@ -81,9 +86,11 @@ app.whenReady().then(() => {
         const check = await checkNvidiaKey(key.trim())
         if (!check.ok) return check
         setKey(name, key)
+        invalidateModels('nvidia')
         return check
       }
       setKey(name, null)
+      invalidateModels('nvidia')
       return { ok: true, message: 'Key removed.' }
     } catch (e) {
       return { ok: false, message: (e as Error).message }

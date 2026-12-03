@@ -14,6 +14,20 @@ test('mutation queue preserves order and recovers after failure', async () => {
   assert.equal(await b, 42)
   assert.deepEqual(order, ['a', 'b'])
 })
+test('model discovery coalesces concurrent requests and invalidates after edits', async () => {
+  let calls = 0
+  const models = load('src/main/models.ts', {
+    './custom': { customModels: async () => { calls++; return [{ id: `model-${calls}`, name: 'Model' }] } },
+    './keys': {}, './hosted': {}, './providers': {}
+  })
+  const [a, b] = await Promise.all([models.listModels('custom-test'), models.listModels('custom-test')])
+  assert.equal(calls, 1)
+  assert.equal(a[0].id, b[0].id)
+  await models.listModels('custom-test')
+  assert.equal(calls, 1)
+  models.invalidateModels('custom-test')
+  assert.equal((await models.listModels('custom-test'))[0].id, 'model-2')
+})
 test('run validation rejects unsafe identities and malformed IPC payloads', () => {
   assert.equal(validRunRequest(request), true)
   for (const providerId of ['__proto__', 'constructor', 'custom-../../secret', '', null])
