@@ -99,6 +99,7 @@ function applyEvent(t: Thread, e: AgentEvent): Thread {
   switch (e.kind) {
     case 'session':
       next.sessionId = e.sessionId
+      if (e.model) msg.model = e.model
       break
     case 'text':
     case 'thinking':
@@ -117,8 +118,13 @@ function applyEvent(t: Thread, e: AgentEvent): Thread {
     case 'error':
       msg.error = msg.error ? msg.error + '\n' + e.message : e.message
       break
+    case 'usage':
+      msg.usage = e.usage
+      if (e.costUsd !== undefined) msg.costUsd = e.costUsd
+      break
     case 'done':
-      msg.costUsd = e.costUsd
+      if (e.costUsd !== undefined) msg.costUsd = e.costUsd
+      if (e.usage) msg.usage = e.usage
       msg.durationMs = e.durationMs ?? Date.now() - msg.at
       msg.parts = msg.parts.map((p): Part => (p.type === 'tool' && !p.done ? { ...p, done: true } : p))
       break
@@ -270,7 +276,7 @@ export const useStore = create<State>((set, get) => ({
     }
     const now = Date.now()
     const user: Message = { id: uid(), role: 'user', parts: [{ type: 'text', text: prompt }], at: now }
-    const reply: Message = { id: uid(), role: 'assistant', parts: [], providerId: thread.providerId, at: now }
+    const reply: Message = { id: uid(), role: 'assistant', parts: [], providerId: thread.providerId, model: thread.model, at: now }
     const updated: Thread = { ...thread, messages: [...thread.messages, user, reply], updatedAt: now }
     set((st) => ({
       threads: st.threads.some((t) => t.id === updated.id)
@@ -305,7 +311,7 @@ export const useStore = create<State>((set, get) => ({
       threads: s.threads.map((t) => (t.id === threadId ? applyEvent(t, e) : t)),
       running: e.kind === 'done' ? { ...s.running, [threadId]: false } : s.running
     }))
-    if (e.kind === 'done' || e.kind === 'session' || e.kind === 'tool_result') persist(get)
+    if (e.kind === 'done' || e.kind === 'usage' || e.kind === 'session' || e.kind === 'tool_result') persist(get)
   }
 }))
 
