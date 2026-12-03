@@ -4,6 +4,16 @@ import { load } from './load-ts.mjs'
 
 const { validProviderId, validRunRequest } = load('src/shared/validation.ts')
 const request = { threadId: 'thread-1', providerId: 'claude', prompt: 'hi', cwd: null, sessionId: null, model: null, access: 'ask', studioMcp: false, delegate: false }
+test('mutation queue preserves order and recovers after failure', async () => {
+  const { serialQueue } = load('src/main/serial.ts')
+  const queue = serialQueue()
+  const order = []
+  const a = queue(async () => { await new Promise((r) => setTimeout(r, 5)); order.push('a'); throw new Error('disk') })
+  const b = queue(() => { order.push('b'); return 42 })
+  await assert.rejects(a, /disk/)
+  assert.equal(await b, 42)
+  assert.deepEqual(order, ['a', 'b'])
+})
 test('run validation rejects unsafe identities and malformed IPC payloads', () => {
   assert.equal(validRunRequest(request), true)
   for (const providerId of ['__proto__', 'constructor', 'custom-../../secret', '', null])
