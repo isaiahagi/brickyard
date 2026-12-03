@@ -10,6 +10,17 @@ function storeWith(api) {
   }).useStore
 }
 
+test('composer drafts remain separate and survive localStorage write failures in memory', () => {
+  globalThis.localStorage = { getItem: () => null, setItem: () => { throw new Error('quota') }, removeItem: () => {} }
+  const drafts = load('src/renderer/src/lib/composer-drafts.ts')
+  drafts.saveComposerDraft('a', 'Unsent A')
+  drafts.saveComposerDraft('b', 'Unsent B')
+  assert.equal(drafts.readComposerDraft('a'), 'Unsent A')
+  assert.equal(drafts.readComposerDraft('b'), 'Unsent B')
+  drafts.saveComposerDraft('a', '')
+  assert.equal(drafts.readComposerDraft('a'), '')
+})
+
 test('startup failure is visible and retries do not duplicate stream subscriptions', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
   let attempts = 0

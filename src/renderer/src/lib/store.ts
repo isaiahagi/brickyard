@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { useSettings } from './settings'
+import { saveComposerDraft } from './composer-drafts'
 import type {
   Access,
   AgentEvent,
@@ -257,6 +258,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   deleteThread(id) {
+    saveComposerDraft(id, '')
     if (get().running[id]) void window.api.cancel(id)
     set((s) => ({ threads: s.threads.filter((t) => t.id !== id), activeId: s.activeId === id ? null : s.activeId }))
     persist(get)
