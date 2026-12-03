@@ -12,6 +12,7 @@ import { applySettings, useSettings } from './lib/settings'
 import { RightPanel } from './features/RightPanel'
 import { Sidebar } from './features/Sidebar'
 import { AppNotices } from './features/AppNotices'
+import { CommandPalette } from './features/CommandPalette'
 
 const PANELS: { id: PanelTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'files', label: 'Files', icon: FolderTree },
@@ -118,6 +119,7 @@ export default function App(): React.JSX.Element {
         </div>
       </div>
       <SettingsDialog />
+      <CommandPalette />
       <UpdateToast />
     </div>
     </MotionConfig>
