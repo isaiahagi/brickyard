@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Copy, ExternalLink, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { Check, ChevronRight, Copy, ExternalLink, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import type { CustomProvider, ProviderStatus } from '../../../shared/types'
@@ -218,12 +218,13 @@ function NvidiaKey(): React.JSX.Element {
   )
 }
 
-function CustomForm({ onDone }: { onDone: () => void }): React.JSX.Element {
+function CustomForm({ onDone, existing }: { onDone: () => void; existing?: CustomProvider }): React.JSX.Element {
   const rescan = useStore((s) => s.rescan)
-  const [name, setName] = useState('')
-  const [baseURL, setBaseURL] = useState('')
+  const [name, setName] = useState(existing?.name ?? '')
+  const [baseURL, setBaseURL] = useState(existing?.baseURL ?? '')
   const [apiKey, setApiKey] = useState('')
-  const [models, setModels] = useState('')
+  const [models, setModels] = useState(existing?.models.join(', ') ?? '')
+  const [clearKey, setClearKey] = useState(false)
   const [busy, setBusy] = useState<'test' | 'save' | null>(null)
   const [note, setNote] = useState<{ ok: boolean; message: string } | null>(null)
   const modelList = models.split(/[\s,]+/).filter(Boolean)
@@ -236,10 +237,11 @@ function CustomForm({ onDone }: { onDone: () => void }): React.JSX.Element {
   const save = async (): Promise<void> => {
     setBusy('save')
     const r = await window.api.saveCustom({
+      id: existing?.id,
       name,
       baseURL,
       models: modelList,
-      apiKey: apiKey || null
+      apiKey: clearKey ? null : apiKey || (existing ? undefined : null)
     })
     setBusy(null)
     setNote(r)
@@ -298,11 +300,12 @@ function CustomForm({ onDone }: { onDone: () => void }): React.JSX.Element {
             spellCheck={false}
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
-            placeholder="sk-…"
+            placeholder={existing?.hasKey ? 'Leave blank to keep saved key' : 'sk-…'}
             className={cn(input, 'font-mono')}
           />
         </label>
       </div>
+      {existing?.hasKey && <label className="flex items-center gap-2 text-xs text-fg2"><input type="checkbox" checked={clearKey} onChange={(e) => setClearKey(e.target.checked)} /> Remove saved key when saving</label>}
       <label className="block space-y-1 text-[11px] text-fg3">
         Base URL <span className="text-fg3/70">(OpenAI-compatible, ends in /v1)</span>
         <input
@@ -334,7 +337,7 @@ function CustomForm({ onDone }: { onDone: () => void }): React.JSX.Element {
           disabled={!!busy || !name.trim() || !baseURL.trim()}
           onClick={() => void save()}
         >
-          {busy === 'save' ? 'Saving…' : 'Add provider'}
+          {busy === 'save' ? 'Saving…' : existing ? 'Save changes' : 'Add provider'}
         </Button>
         <Button size="sm" disabled={!!busy || !baseURL.trim()} onClick={() => void test()}>
           {busy === 'test' ? 'Testing…' : 'Test connection'}
@@ -355,6 +358,7 @@ function CustomList(): React.JSX.Element {
   const [list, setList] = useState<CustomProvider[]>([])
   // "Add your own provider" in the agent picker opens Settings with this form already open.
   const [adding, setAdding] = useState(() => useStore.getState().guideFor === 'custom')
+  const [editing, setEditing] = useState<CustomProvider | undefined>()
   const rescan = useStore((s) => s.rescan)
   const providers = useStore((s) => s.providers)
   useEffect(() => {
@@ -377,11 +381,13 @@ function CustomList(): React.JSX.Element {
                     : ''}
                 </div>
               </div>
+              <Button variant="ghost" size="icon" aria-label={`Edit ${c.name}`} onClick={() => { setEditing(c); setAdding(true) }}><Pencil /></Button>
               <Button
                 variant="ghost"
                 size="icon"
                 aria-label={`Remove ${c.name}`}
                 onClick={async () => {
+                  if (!window.confirm(`Remove ${c.name} and its saved key? Conversations are kept.`)) return
                   await window.api.removeCustom(c.id)
                   void rescan()
                 }}
@@ -393,7 +399,7 @@ function CustomList(): React.JSX.Element {
         </div>
       )}
       {adding ? (
-        <CustomForm onDone={() => setAdding(false)} />
+        <CustomForm key={editing?.id ?? 'new'} existing={editing} onDone={() => { setAdding(false); setEditing(undefined) }} />
       ) : (
         <button
           onClick={() => setAdding(true)}
