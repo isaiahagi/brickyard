@@ -11,3 +11,37 @@ test('run validation rejects unsafe identities and malformed IPC payloads', () =
   for (const patch of [{ threadId: '../escape' }, { prompt: '' }, { access: 'root' }, { sessionId: '--flag' }, { model: 'bad model' }, { delegate: 1 }])
     assert.equal(validRunRequest({ ...request, ...patch }), false)
 })
+
+test('pending runs are reserved before discovery and cancellable before spawn', async () => {
+  let resolveDetection
+  let spawns = 0
+  const detection = new Promise((resolve) => { resolveDetection = resolve })
+  const agents = load('src/main/agents.ts', {
+    electron: { app: { getPath: () => process.cwd() } },
+    child_process: { spawn: () => { spawns++; throw new Error('Must not spawn') } },
+    './adapters': { ADAPTERS: { claude: { args: () => ({ args: [] }) } } },
+    './custom': {}, './keys': {}, './models': {},
+    './hosted': { isHosted: () => false },
+    './providers': { cachedProvider: () => undefined, detectProviders: () => detection, resolveLaunch: async () => ({ file: 'claude', prefix: [], shell: false }) }
+  })
+  const events = []
+  const first = agents.runTurn(request, (e) => events.push(e))
+  await agents.runTurn(request, (e) => events.push(e))
+  agents.cancelRun(request.threadId)
+  resolveDetection([{ id: 'claude', path: 'claude', name: 'Claude' }])
+  await first
+  assert.equal(spawns, 0)
+  assert.equal(events.filter((e) => e.kind === 'done').length, 1)
+})
+
+test('unexpected discovery failure terminates once instead of leaving a running thread', async () => {
+  const { runTurn } = load('src/main/agents.ts', {
+    electron: { app: { getPath: () => process.cwd() } },
+    './adapters': { ADAPTERS: { claude: {} } }, './custom': {}, './keys': {}, './models': {}, './hosted': {},
+    './providers': { cachedProvider: () => undefined, detectProviders: async () => { throw new Error('Detection failed') } }
+  })
+  const events = []
+  await runTurn(request, (e) => events.push(e))
+  assert.equal(events[0].message, 'Detection failed')
+  assert.equal(events.filter((e) => e.kind === 'done').length, 1)
+})
