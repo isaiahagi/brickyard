@@ -1,4 +1,4 @@
-import { Folder, FolderPlus, Plus, Settings, SquarePen, Trash2, X } from 'lucide-react'
+import { Activity, Folder, FolderPlus, Plus, Settings, SquarePen, Trash2, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { Thread } from '../../../shared/types'
 import { Button } from '../components/ui/Button'
@@ -139,6 +139,9 @@ export function Sidebar(): React.JSX.Element {
       </div>
 
       <div className="shrink-0 space-y-px border-t border-line p-2.5">
+        <button onClick={() => openSettings('usage')} className="flex h-8 w-full items-center gap-2.5 rounded-[10px] px-2 text-[13px] text-fg2 outline-none transition-colors hover:bg-white/[0.05] hover:text-fg focus-visible:ring-2 focus-visible:ring-ember/60">
+          <Activity className="size-3.5" /> Usage & cost
+        </button>
         <button
           onClick={() => setPanel('studio')}
           className="flex h-8 w-full items-center gap-2.5 rounded-[10px] px-2 text-[13px] text-fg2 outline-none transition-colors hover:bg-white/[0.05] hover:text-fg focus-visible:ring-2 focus-visible:ring-ember/60"

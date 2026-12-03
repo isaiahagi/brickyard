@@ -14,7 +14,7 @@ import type {
 } from '../../../shared/types'
 
 export type PanelTab = 'files' | 'changes' | 'studio'
-export type SettingsTab = 'appearance' | 'agents' | 'behavior' | 'about'
+export type SettingsTab = 'appearance' | 'agents' | 'behavior' | 'usage' | 'about'
 
 /** Settings for the next thread, and the fallback when no thread is open. */
 interface Draft {

@@ -1,4 +1,4 @@
-import { Check, Info, Palette, RefreshCw, SlidersHorizontal, Users } from 'lucide-react'
+import { Activity, Check, Info, Palette, RefreshCw, SlidersHorizontal, Users } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { Button } from '../components/ui/Button'
@@ -8,10 +8,12 @@ import { cn } from '../lib/cn'
 import { ACCENTS, SURFACES, useSettings, type Accent, type Surface, type TextSize } from '../lib/settings'
 import { useStore, type SettingsTab } from '../lib/store'
 import { AgentsSettings } from './AgentsSettings'
+import { UsageStats } from './UsageStats'
 
 const TABS: { id: SettingsTab; name: string; icon: typeof Palette }[] = [
   { id: 'appearance', name: 'Appearance', icon: Palette },
   { id: 'agents', name: 'Agents', icon: Users },
+  { id: 'usage', name: 'Usage & cost', icon: Activity },
   { id: 'behavior', name: 'Behavior', icon: SlidersHorizontal },
   { id: 'about', name: 'About', icon: Info }
 ]
@@ -248,12 +250,13 @@ export function SettingsDialog(): React.JSX.Element {
   const openSettings = useStore((s) => s.openSettings)
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && openSettings(null)} title="Settings" className="h-[560px] w-[720px]">
+    <Dialog open={open} onOpenChange={(o) => !o && openSettings(null)} title="Settings" className="h-[min(720px,88vh)] w-[min(860px,94vw)]">
       <div className="flex min-h-0 flex-1 border-t border-line">
         <nav className="w-[172px] shrink-0 space-y-px border-r border-line p-2">
           {TABS.map((t) => (
             <button
               key={t.id}
+              aria-current={shown === t.id ? 'page' : undefined}
               onClick={() => openSettings(t.id)}
               className={cn(
                 'relative flex h-8 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ember/60',
@@ -268,7 +271,7 @@ export function SettingsDialog(): React.JSX.Element {
         </nav>
         <div className="min-w-0 flex-1 overflow-y-auto p-5">
           <motion.div key={shown} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
-            {shown === 'appearance' ? <Appearance /> : shown === 'agents' ? <AgentsSettings /> : shown === 'behavior' ? <Behavior /> : <About />}
+            {shown === 'appearance' ? <Appearance /> : shown === 'agents' ? <AgentsSettings /> : shown === 'usage' ? <UsageStats /> : shown === 'behavior' ? <Behavior /> : <About />}
           </motion.div>
         </div>
       </div>
