@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Access } from '../../../shared/types'
+import { validatedSettings } from '../../../shared/settings-validation'
 
 export type Accent = 'ember' | 'amber' | 'green' | 'blue' | 'violet' | 'rose'
 export type Surface = 'black' | 'graphite' | 'midnight'
@@ -61,7 +62,10 @@ const KEY = 'brickyard.settings.v1'
 
 function load(): Settings {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+    return validatedSettings(DEFAULTS, JSON.parse(localStorage.getItem(KEY) ?? '{}'), {
+      accent: Object.keys(ACCENTS), surface: Object.keys(SURFACES), textSize: ['sm', 'md', 'lg'],
+      sendKey: ['enter', 'mod-enter'], defaultAccess: ['ask', 'edit', 'full']
+    })
   } catch {
     return DEFAULTS
   }

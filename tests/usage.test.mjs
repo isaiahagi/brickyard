@@ -23,6 +23,16 @@ const { normalizeUsage, addUsage, reportedNumber } = load('src/shared/usage.ts')
 const { usageRows, summarizeUsage } = load('src/shared/stats.ts')
 const { usageCsv } = load('src/shared/usage-export.ts')
 const { cleanProviderURL } = load('src/shared/provider-url.ts')
+const { validatedSettings } = load('src/shared/settings-validation.ts')
+
+test('settings discard invalid values and unknown persisted keys', () => {
+  const defaults = { mode: 'edit', enabled: true }
+  const s = validatedSettings(defaults, { mode: 'unsafe', enabled: 'false', secret: 'x' }, { mode: ['edit', 'ask'] })
+  assert.equal(s.mode, 'edit')
+  assert.equal(s.enabled, true)
+  assert.equal('secret' in s, false)
+  assert.equal(validatedSettings(defaults, { enabled: false }, {}).enabled, false)
+})
 
 test('provider URLs protect credentials while allowing local inference', () => {
   for (const url of ['http://remote.example/v1', 'https://user:key@api.example/v1', 'https://api.example/v1?key=x', 'file:///secret'])
