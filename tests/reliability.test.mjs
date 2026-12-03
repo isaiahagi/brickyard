@@ -55,6 +55,16 @@ test('NUL-delimited git status preserves unusual names and consumes rename sourc
     { status: 'R', path: 'new name.ts' }, { status: '??', path: 'weird\n"file".ts' }
   ])
 })
+test('Markdown export omits hidden reasoning, raw tools and resumable session identifiers', () => {
+  const { threadMarkdown, transcriptFilename } = load('src/shared/thread-export.ts')
+  const markdown = threadMarkdown({ title: 'A title', sessionId: 'sensitive-session', messages: [{
+    role: 'assistant', parts: [{ type: 'text', text: 'Visible reply' }, { type: 'thinking', text: 'hidden-reasoning' },
+      { type: 'tool', input: 'raw-secret', output: 'raw-output' }]
+  }] })
+  assert.ok(markdown.includes('Visible reply'))
+  for (const hidden of ['hidden-reasoning', 'raw-secret', 'raw-output', 'sensitive-session']) assert.ok(!markdown.includes(hidden))
+  assert.equal(transcriptFilename('../../Bad:name'), 'bad-name.md')
+})
 test('large previews are bounded and binary files are rejected', async () => {
   const root = mkdtempSync(join(tmpdir(), 'brickyard-preview-'))
   try {

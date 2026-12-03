@@ -4,6 +4,7 @@ import { usageRows, summarizeUsage } from '../../../shared/stats'
 import { usageCsv } from '../../../shared/usage-export'
 import { Button } from '../components/ui/Button'
 import { useStore } from '../lib/store'
+import { downloadText } from '../lib/download'
 
 const number = new Intl.NumberFormat()
 const money = (n: number): string => n === 0 ? '$0.00' : n < 0.01 ? `$${n.toFixed(5)}` : `$${n.toFixed(2)}`
@@ -37,12 +38,7 @@ export function UsageStats(): React.JSX.Element {
       </header>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" className="ml-auto order-last" disabled={!rows.length} onClick={() => {
-          const url = URL.createObjectURL(new Blob([usageCsv(rows)], { type: 'text/csv;charset=utf-8' }))
-          const link = document.createElement('a')
-          link.href = url
-          link.download = 'brickyard-usage.csv'
-          link.click()
-          setTimeout(() => URL.revokeObjectURL(url), 1000)
+          downloadText('brickyard-usage.csv', usageCsv(rows), 'text/csv;charset=utf-8')
         }}>Export CSV</Button>
         <select aria-label="Usage provider" value={provider} onChange={(e) => setProvider(e.target.value)} className={select}>
           <option value="all">All providers</option>
