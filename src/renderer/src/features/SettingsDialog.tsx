@@ -32,6 +32,7 @@ function Toggle({ on, onChange, title, hint }: { on: boolean; onChange: (v: bool
   return (
     <button
       role="switch"
+      aria-label={title}
       aria-checked={on}
       onClick={() => onChange(!on)}
       className="flex w-full items-center gap-4 rounded-xl px-3 py-2.5 text-left outline-none ring-1 ring-line transition-colors hover:bg-white/[0.03] focus-visible:ring-2 focus-visible:ring-ember/60"
@@ -49,12 +50,20 @@ function Toggle({ on, onChange, title, hint }: { on: boolean; onChange: (v: bool
 
 function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; name: string }[]; onChange: (v: T) => void; label: string }): React.JSX.Element {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex gap-0.5 rounded-[10px] bg-black/40 p-0.5 ring-1 ring-line">
+    <div role="radiogroup" aria-label={label} onKeyDown={(e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+      e.preventDefault()
+      const index = options.findIndex((o) => o.id === value)
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? options.length - 1 : (index + (e.key === 'ArrowRight' ? 1 : -1) + options.length) % options.length
+      onChange(options[next].id)
+      e.currentTarget.querySelectorAll<HTMLButtonElement>('button')[next]?.focus()
+    }} className="inline-flex flex-wrap gap-0.5 rounded-[10px] bg-black/40 p-0.5 ring-1 ring-line">
       {options.map((o) => (
         <button
           key={o.id}
           role="radio"
           aria-checked={value === o.id}
+          tabIndex={value === o.id ? 0 : -1}
           onClick={() => onChange(o.id)}
           className={cn(
             'relative h-7 rounded-[8px] px-3 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ember/60',

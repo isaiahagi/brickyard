@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Activity } from 'lucide-react'
 import { usageRows, summarizeUsage } from '../../../shared/stats'
 import { usageCsv } from '../../../shared/usage-export'
@@ -13,12 +13,17 @@ export function UsageStats(): React.JSX.Element {
   const providers = useStore((s) => s.providers)
   const [provider, setProvider] = useState('all')
   const [period, setPeriod] = useState('all')
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 60000)
+    return () => clearInterval(timer)
+  }, [])
   const rows = useMemo(() => {
-    const start = new Date()
+    const start = new Date(now)
     start.setHours(0, 0, 0, 0)
-    const since = period === 'today' ? start.getTime() : period === 'all' ? 0 : Date.now() - Number(period) * 86400000
+    const since = period === 'today' ? start.getTime() : period === 'all' ? 0 : now - Number(period) * 86400000
     return usageRows(threads, provider, since)
-  }, [threads, provider, period])
+  }, [threads, provider, period, now])
   const summary = summarizeUsage(rows)
   const ids = [...new Set([...providers.map((p) => p.id), ...usageRows(threads).map((r) => r.providerId)])]
   const name = (id: string): string => providers.find((p) => p.id === id)?.name ?? id
@@ -52,7 +57,7 @@ export function UsageStats(): React.JSX.Element {
           ['Total tokens', summary.tokenReports ? number.format(summary.input + summary.output) : 'Not reported'],
           ['Reported cost', summary.costReports ? money(summary.cost) : 'Not reported'],
           ['Input / output', summary.tokenReports ? `${number.format(summary.input)} / ${number.format(summary.output)}` : 'Not reported'],
-          ['Cached input', summary.tokenReports ? number.format(summary.cached) : 'Not reported']
+          ['Cached input', rows.some((r) => r.message.usage?.cacheReadTokens !== undefined) ? number.format(summary.cached) : 'Not reported']
         ].map(([label, value]) => <div key={label} className="lit rounded-xl p-4"><div className="text-xs text-fg2">{label}</div><div className="mt-2 break-words text-lg font-semibold tabular-nums tracking-tight">{value}</div></div>)}
       </div>
       {rows.length === 0 ? <div className="rounded-xl border border-dashed border-line2 p-6 text-center text-xs text-fg2">No activity in this selection. Start a conversation with a connected provider.</div> : (

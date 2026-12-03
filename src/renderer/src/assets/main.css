@@ -77,6 +77,21 @@ body {
 button {
   cursor: pointer;
 }
+button:disabled {
+  cursor: not-allowed;
+}
+input[type='checkbox'] {
+  accent-color: var(--ember);
+}
+select option {
+  background: var(--raised);
+  color: var(--fg);
+}
+@media (forced-colors: active) {
+  button, input, select, [role='switch'] {
+    border: 1px solid ButtonText;
+  }
+}
 
 /* Film grain over everything; costs one composited layer. */
 .grain::after {
