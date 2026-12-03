@@ -12,6 +12,7 @@ import { checkForUpdate, currentVersion, isReleaseUrl } from './updates'
 import { setKey, hasKey } from './keys'
 import { detectProviders, setCustomSource, setKeyCheck, studioStatus } from './providers'
 import { loadStore, saveStore } from './store'
+import { validId, validProviderId, validRunRequest } from '../shared/validation'
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -94,7 +95,10 @@ app.whenReady().then(() => {
   ipcMain.handle('updates:open', (_e, url: string) => {
     if (typeof url === 'string' && isReleaseUrl(url)) void shell.openExternal(url)
   })
-  ipcMain.handle('models:list', (_e, id: ProviderId, refresh?: boolean) => listModels(id, refresh))
+  ipcMain.handle('models:list', (_e, id: ProviderId, refresh?: boolean) => {
+    if (!validProviderId(id)) throw new Error('Unknown provider.')
+    return listModels(id, refresh === true)
+  })
   ipcMain.handle('store:load', () => loadStore())
   ipcMain.handle('store:save', (_e, data: StoreData) => saveStore(data))
   ipcMain.handle('dialog:folder', async (e) => {
@@ -104,12 +108,15 @@ app.whenReady().then(() => {
     return { name: basename(r.filePaths[0]), path: r.filePaths[0] }
   })
   ipcMain.handle('agent:run', (e, req: RunRequest) => {
+    if (!validRunRequest(req)) throw new Error('Invalid agent request.')
     const wc = e.sender
     void runTurn(req, (ev) => {
       if (!wc.isDestroyed()) wc.send('agent:event', req.threadId, ev)
     })
   })
-  ipcMain.handle('agent:cancel', (_e, threadId: string) => cancelRun(threadId))
+  ipcMain.handle('agent:cancel', (_e, threadId: string) => {
+    if (validId(threadId)) cancelRun(threadId)
+  })
   ipcMain.handle('fs:list', (_e, root: string, dir: string) => listDir(root, dir))
   ipcMain.handle('fs:read', (_e, root: string, file: string) => readText(root, file))
   ipcMain.handle('git:changes', (_e, root: string) => gitChanges(root))
