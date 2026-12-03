@@ -21,6 +21,13 @@ function load(file, mocks = {}) {
 
 const { normalizeUsage, addUsage, reportedNumber } = load('src/shared/usage.ts')
 const { usageRows, summarizeUsage } = load('src/shared/stats.ts')
+const { usageCsv } = load('src/shared/usage-export.ts')
+
+test('CSV escapes quotes, neutralizes formulas and leaves unknown costs blank', () => {
+  const csv = usageCsv([{ providerId: '=evil,"x"', message: { at: 0 } }])
+  assert.ok(csv.includes(`"'=evil,""x"""`))
+  assert.ok(csv.endsWith(',""'))
+})
 
 test('missing and invalid usage is not presented as zero usage', () => {
   assert.equal(normalizeUsage({}), undefined)

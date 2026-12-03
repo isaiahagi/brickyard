@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Activity } from 'lucide-react'
 import { usageRows, summarizeUsage } from '../../../shared/stats'
+import { usageCsv } from '../../../shared/usage-export'
+import { Button } from '../components/ui/Button'
 import { useStore } from '../lib/store'
 
 const number = new Intl.NumberFormat()
@@ -29,6 +31,14 @@ export function UsageStats(): React.JSX.Element {
         <p className="mt-1 text-xs leading-relaxed text-fg2">Provider-reported usage from conversations saved on this device. Not an account balance or invoice.</p>
       </header>
       <div className="flex flex-wrap gap-2">
+        <Button size="sm" className="ml-auto order-last" disabled={!rows.length} onClick={() => {
+          const url = URL.createObjectURL(new Blob([usageCsv(rows)], { type: 'text/csv;charset=utf-8' }))
+          const link = document.createElement('a')
+          link.href = url
+          link.download = 'brickyard-usage.csv'
+          link.click()
+          setTimeout(() => URL.revokeObjectURL(url), 1000)
+        }}>Export CSV</Button>
         <select aria-label="Usage provider" value={provider} onChange={(e) => setProvider(e.target.value)} className={select}>
           <option value="all">All providers</option>
           {ids.map((id) => <option key={id} value={id}>{name(id)}</option>)}
