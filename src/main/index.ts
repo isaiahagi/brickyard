@@ -63,7 +63,9 @@ app.whenReady().then(() => {
 
   setKeyCheck((id) => id === 'nvidia' && hasKey('nvidia'))
   setCustomSource(() => listCustom())
-  for (const project of loadStore().projects) approveProjectRoot(project.path)
+  try {
+    for (const project of loadStore().projects) approveProjectRoot(project.path)
+  } catch { /* the renderer displays a recoverable startup error */ }
   ipcMain.handle('custom:list', () => listCustom())
   ipcMain.handle('custom:test', (_e, baseURL: string, apiKey: string | null) => testCustom(String(baseURL ?? ''), apiKey ? String(apiKey) : null))
   ipcMain.handle('custom:save', async (_e, input: CustomProviderInput) => {

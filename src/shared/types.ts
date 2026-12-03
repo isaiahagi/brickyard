@@ -143,6 +143,8 @@ export interface Project {
 export interface StoreData {
   projects: Project[]
   threads: Thread[]
+  /** Ephemeral recovery notice returned by main; not conversation content. */
+  recoveryWarning?: string
 }
 
 export interface DirEntry {

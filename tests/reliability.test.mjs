@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { load } from './load-ts.mjs'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -66,6 +66,26 @@ test('large previews are bounded and binary files are rejected', async () => {
     assert.equal(preview.text.length, 400_000)
     assert.equal(preview.truncated, true)
     assert.match((await files.readText(root, 'binary')).error, /Binary/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
+test('store recovers a validated backup and preserves damaged bytes before saving', () => {
+  const root = mkdtempSync(join(tmpdir(), 'brickyard-store-'))
+  try {
+    const store = load('src/main/store.ts', { electron: { app: { getPath: () => root } } })
+    const path = join(root, 'brickyard-store.json')
+    store.saveStore({ projects: [], threads: [] })
+    store.saveStore({ projects: [{ id: 'p', name: 'Project', path: root }], threads: [] })
+    writeFileSync(path, 'damaged bytes')
+    const recovered = store.loadStore()
+    assert.ok(recovered.recoveryWarning)
+    assert.equal(recovered.projects.length, 0)
+    store.saveStore(recovered)
+    const preserved = readdirSync(root).find((f) => f.includes('.corrupt-'))
+    assert.equal(readFileSync(join(root, preserved), 'utf8'), 'damaged bytes')
+    assert.throws(() => store.saveStore({ projects: [], threads: [{ broken: true }] }), /Invalid/)
+    writeFileSync(path, 'broken')
+    writeFileSync(path + '.bak', 'also broken')
+    assert.throws(() => store.loadStore(), /left untouched/)
   } finally { rmSync(root, { recursive: true, force: true }) }
 })
 test('run validation rejects unsafe identities and malformed IPC payloads', () => {
