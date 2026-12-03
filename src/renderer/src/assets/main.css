@@ -377,6 +377,12 @@ button {
 .no-grain .grain::after {
   display: none;
 }
+.high-contrast {
+  --fg-2: #cecdc9;
+  --fg-3: #a4a39f;
+  --line: rgb(255 255 255 / 16%);
+  --line-2: rgb(255 255 255 / 25%);
+}
 .no-glow .ember-sky {
   display: none;
 }

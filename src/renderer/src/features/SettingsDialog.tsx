@@ -146,6 +146,7 @@ function Appearance(): React.JSX.Element {
           <Toggle on={s.glow} onChange={(glow) => s.set({ glow })} title="Glow" hint="The warm light on the home screen and around the message box." />
           <Toggle on={s.grain} onChange={(grain) => s.set({ grain })} title="Film grain" hint="A faint texture over the whole window." />
           <Toggle on={s.reduceMotion} onChange={(reduceMotion) => s.set({ reduceMotion })} title="Reduce motion" hint="Turns off springs, slides and shimmer." />
+          <Toggle on={s.highContrast} onChange={(highContrast) => s.set({ highContrast })} title="Higher contrast" hint="Brighter secondary text and clearer surface boundaries." />
         </div>
       </Section>
     </div>
@@ -158,6 +159,16 @@ function Behavior(): React.JSX.Element {
   const setStudioMcp = useStore((st) => st.setStudioMcp)
   return (
     <div className="space-y-6">
+      <Section title="New conversation access" hint="Applies when you start a new thread. Existing threads keep their access level.">
+        <Segmented label="Default access" value={s.defaultAccess} onChange={(defaultAccess) => s.set({ defaultAccess })} options={[{ id: 'ask', name: 'Plan only' }, { id: 'edit', name: 'Edit' }, { id: 'full', name: 'Full access' }]} />
+        {s.defaultAccess === 'full' && <p className="mt-2 text-xs text-ember-hi">Full access bypasses permission checks. Only use it with backed-up projects.</p>}
+      </Section>
+      <Section title="Conversations">
+        <div className="space-y-1.5">
+          <Toggle on={s.showUsage} onChange={(showUsage) => s.set({ showUsage })} title="Show usage below replies" hint="Display reported tokens and cost. Usage stats remain available when hidden." />
+          <Toggle on={s.confirmDelete} onChange={(confirmDelete) => s.set({ confirmDelete })} title="Confirm conversation deletion" hint="Ask before removing a conversation and its local usage history." />
+        </div>
+      </Section>
       <Section title="Teamwork">
         <div className="space-y-1.5">
           <Toggle

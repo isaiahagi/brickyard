@@ -204,6 +204,7 @@ export const useStore = create<State>((set, get) => ({
   openThread: (activeId) => set({ activeId }),
   newThread: (projectId) => {
     set({ activeId: null })
+    get().configure({ access: useSettings.getState().defaultAccess })
     if (projectId !== undefined) get().configure({ projectId })
   },
 

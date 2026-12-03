@@ -5,6 +5,7 @@ import { Button } from '../components/ui/Button'
 import { Logo, ProviderMark, StatusDot } from '../components/ui/Marks'
 import { cn } from '../lib/cn'
 import { useStore } from '../lib/store'
+import { useSettings } from '../lib/settings'
 
 function ThreadRow({ t }: { t: Thread }): React.JSX.Element {
   const active = useStore((s) => s.activeId === t.id)
@@ -46,7 +47,9 @@ function ThreadRow({ t }: { t: Thread }): React.JSX.Element {
       </button>
       <button
         aria-label={`Delete ${t.title}`}
-        onClick={() => del(t.id)}
+        onClick={() => {
+          if (!useSettings.getState().confirmDelete || window.confirm(`Delete "${t.title}"? This also removes its usage history from local stats.`)) del(t.id)
+        }}
         className="absolute right-1 top-1 grid size-6 place-items-center rounded-md text-fg3 opacity-0 outline-none transition-[opacity,color,background-color] hover:bg-white/10 hover:text-bad focus-visible:opacity-100 group-hover:opacity-100"
       >
         <Trash2 className="size-3.5" />

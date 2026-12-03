@@ -8,6 +8,7 @@ import { ProviderMark, StudioIcon } from '../components/ui/Marks'
 import { cn } from '../lib/cn'
 import { highlight } from '../lib/highlight'
 import { useStore } from '../lib/store'
+import { useSettings } from '../lib/settings'
 
 function CopyButton({ text }: { text: string }): React.JSX.Element {
   const [done, setDone] = useState(false)
@@ -213,6 +214,7 @@ function fmtDuration(ms: number): string {
 }
 
 export const Message = memo(function Message({ msg, live }: { msg: Msg; live: boolean }) {
+  const showUsage = useSettings((s) => s.showUsage)
   const name = useStore((s) => s.providers.find((p) => p.id === msg.providerId)?.name ?? msg.providerId)
 
   if (msg.role === 'user') {
@@ -258,7 +260,8 @@ export const Message = memo(function Message({ msg, live }: { msg: Msg; live: bo
       {!live && msg.durationMs !== undefined && (
         <div className="label mt-2.5 flex gap-2 !tracking-[0.08em]">
           <span>{fmtDuration(msg.durationMs)}</span>
-          {msg.costUsd !== undefined && msg.costUsd > 0 && <span>· ${msg.costUsd.toFixed(msg.costUsd < 0.1 ? 3 : 2)}</span>}
+          {showUsage && msg.costUsd !== undefined && <span>· ${msg.costUsd.toFixed(msg.costUsd < 0.1 ? 3 : 2)}</span>}
+          {showUsage && msg.usage && <span>· {((msg.usage.inputTokens ?? 0) + (msg.usage.outputTokens ?? 0)).toLocaleString()} reported tokens</span>}
           {!msg.error && msg.parts.length === 0 && <span>· no output</span>}
         </div>
       )}
