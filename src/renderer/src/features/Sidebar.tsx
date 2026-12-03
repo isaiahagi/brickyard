@@ -1,4 +1,5 @@
-import { Activity, Folder, FolderPlus, Plus, Settings, SquarePen, Trash2, X } from 'lucide-react'
+import { Activity, Folder, FolderPlus, Plus, Search, Settings, SquarePen, Trash2, X } from 'lucide-react'
+import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { Thread } from '../../../shared/types'
 import { Button } from '../components/ui/Button'
@@ -102,9 +103,13 @@ export function Sidebar(): React.JSX.Element {
   const threads = useStore((s) => s.threads)
   const studio = useStore((s) => s.studio)
   const providers = useStore((s) => s.providers)
+  const [query, setQuery] = useState('')
   const { newThread, addProject, removeProject, setPanel, openSettings } = useStore.getState()
 
-  const sorted = [...threads].sort((a, b) => b.updatedAt - a.updatedAt)
+  const term = query.trim().toLowerCase()
+  const sorted = threads.filter((t) => !term || t.title.toLowerCase().includes(term) ||
+    t.messages.some((m) => m.parts.some((p) => p.type === 'text' && p.text.toLowerCase().includes(term))))
+    .sort((a, b) => b.updatedAt - a.updatedAt)
   const loose = sorted.filter((t) => !t.projectId || !projects.some((p) => p.id === t.projectId))
   const ready = providers.filter((p) => p.installed && p.supported)
 
@@ -120,9 +125,15 @@ export function Sidebar(): React.JSX.Element {
           <SquarePen className="text-fg2" /> New thread
           <kbd className="ml-auto font-mono text-[10px] text-fg3">Ctrl N</kbd>
         </Button>
+        <div className="relative mt-3">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 size-3.5 text-fg3" />
+          <input aria-label="Search conversations" placeholder="Search conversations…" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery('') }} className="selectable h-9 w-full rounded-xl bg-white/[0.025] pl-8 pr-8 text-xs outline-none ring-1 ring-line placeholder:text-fg3 focus:ring-ember/60" />
+          {query && <button aria-label="Clear search" onClick={() => setQuery('')} className="absolute right-1 top-1 grid size-7 place-items-center rounded-lg text-fg3 hover:text-fg"><X className="size-3.5" /></button>}
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2.5 pb-3 pt-2">
+        {term && sorted.length === 0 && <p role="status" className="px-2 py-3 text-xs text-fg2">No conversations match “{query}”.</p>}
         {projects.map((p) => (
           <Group
             key={p.id}
