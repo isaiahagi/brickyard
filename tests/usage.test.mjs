@@ -22,6 +22,14 @@ function load(file, mocks = {}) {
 const { normalizeUsage, addUsage, reportedNumber } = load('src/shared/usage.ts')
 const { usageRows, summarizeUsage } = load('src/shared/stats.ts')
 const { usageCsv } = load('src/shared/usage-export.ts')
+const { cleanProviderURL } = load('src/shared/provider-url.ts')
+
+test('provider URLs protect credentials while allowing local inference', () => {
+  for (const url of ['http://remote.example/v1', 'https://user:key@api.example/v1', 'https://api.example/v1?key=x', 'file:///secret'])
+    assert.equal(cleanProviderURL(url), null)
+  assert.equal(cleanProviderURL(' http://localhost:1234/v1/chat/completions/ '), 'http://localhost:1234/v1')
+  assert.equal(cleanProviderURL('https://api.example/v1/'), 'https://api.example/v1')
+})
 
 test('CSV escapes quotes, neutralizes formulas and leaves unknown costs blank', () => {
   const csv = usageCsv([{ providerId: '=evil,"x"', message: { at: 0 } }])

@@ -9,6 +9,7 @@ import { dirname, join } from 'path'
 import type { CustomProvider, CustomProviderInput, ModelInfo } from '../shared/types'
 import { openAIModels } from './hosted'
 import { getKey, setKey } from './keys'
+import { cleanProviderURL as cleanURL } from '../shared/provider-url'
 
 interface Stored {
   id: `custom-${string}`
@@ -44,20 +45,6 @@ export function getCustom(id: string): (Stored & { apiKey: string | null }) | nu
   return p ? { ...p, apiKey: getKey(keyName(p.id)) } : null
 }
 
-/** Normalises a base URL: trims, drops a trailing slash and a pasted /chat/completions. */
-function cleanURL(raw: string): string | null {
-  const s = raw
-    .trim()
-    .replace(/\/+$/, '')
-    .replace(/\/chat\/completions$/, '')
-  try {
-    const u = new URL(s)
-    return u.protocol === 'https:' || u.protocol === 'http:' ? s : null
-  } catch {
-    return null
-  }
-}
-
 function slug(name: string): string {
   return (
     name
@@ -80,8 +67,8 @@ export async function testCustom(
     return {
       ok: true,
       message: models.length
-        ? `Connected. ${models.length} model${models.length === 1 ? '' : 's'} found.`
-        : 'Connected, but it listed no models. Add model ids by hand.',
+        ? `Model list reachable. ${models.length} model${models.length === 1 ? '' : 's'} found. Chat access and billing are not verified.`
+        : 'Model list reachable, but empty. Add model ids by hand. Chat access is not verified.',
       count: models.length
     }
   } catch (e) {
@@ -99,10 +86,15 @@ export async function testCustom(
 export async function saveCustom(
   input: CustomProviderInput
 ): Promise<{ ok: boolean; message: string; provider?: CustomProvider }> {
-  const name = input.name.trim()
+  if (!input || typeof input.name !== 'string' || !Array.isArray(input.models) ||
+      input.models.length > 200 || input.models.some((m) => typeof m !== 'string' || m.length > 300) ||
+      (input.apiKey != null && (typeof input.apiKey !== 'string' || input.apiKey.length > 16384)) ||
+      (input.id !== undefined && (typeof input.id !== 'string' || !/^custom-[a-z0-9-]{1,80}$/.test(input.id))))
+    return { ok: false, message: 'Invalid provider configuration.' }
+  const name = input.name.trim().slice(0, 80)
   if (!name) return { ok: false, message: 'Give the provider a name.' }
   const baseURL = cleanURL(input.baseURL)
-  if (!baseURL) return { ok: false, message: 'Enter a full URL, like https://openrouter.ai/api/v1' }
+  if (!baseURL) return { ok: false, message: 'Use HTTPS for remote providers or HTTP on localhost. Remove credentials, query parameters and fragments from the URL.' }
   const models = [
     ...new Set(input.models.map((m) => m.trim()).filter((m) => /^[\w.\-/:#[\]@]+$/.test(m)))
   ]
