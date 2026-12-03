@@ -118,6 +118,7 @@ export const GUIDES: Record<string, Guide> = {
 
 /** Starting points for "Add your own provider". All speak the OpenAI API. */
 export const PRESETS: { name: string; baseURL: string; note: string }[] = [
+  { name: 'OpenAI API', baseURL: 'https://api.openai.com/v1', note: 'Requires API billing; a ChatGPT subscription is separate' },
   {
     name: 'OpenRouter',
     baseURL: 'https://openrouter.ai/api/v1',

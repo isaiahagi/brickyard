@@ -158,7 +158,7 @@ export function Sidebar(): React.JSX.Element {
               <ProviderMark key={p.id} id={p.id} size={14} dim={!p.installed} />
             ))}
           </span>
-          {providers.length === 0 ? 'Finding agents' : `${ready.length} agent${ready.length === 1 ? '' : 's'} ready`}
+          {providers.length === 0 ? 'Finding agents' : `${ready.length} agent${ready.length === 1 ? '' : 's'} configured`}
         </button>
         <button
           onClick={() => openSettings('appearance')}

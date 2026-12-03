@@ -34,7 +34,7 @@ function Command({ text }: { text: string }): React.JSX.Element {
 }
 
 function state(p: ProviderStatus): { label: string; tone: 'ok' | 'warn' | 'off' } {
-  if (p.installed && p.supported) return { label: 'Ready', tone: 'ok' }
+  if (p.installed && p.supported) return { label: p.kind === 'cli' ? 'Installed' : 'Configured', tone: 'ok' }
   if (p.installed) return { label: 'Detected', tone: 'warn' }
   if (p.kind === 'hosted') return { label: 'Set up', tone: 'warn' }
   return { label: 'Not installed', tone: 'off' }
@@ -59,7 +59,7 @@ function ProviderRow({
     ? p.kind === 'hosted'
       ? p.id === 'ollama'
         ? `Local server running${p.version ? ` · v${p.version}` : ''}`
-        : 'Ready · runs through OpenCode'
+        : 'Configured · runs through OpenCode'
       : (p.path ?? '')
     : (guide?.about ?? p.authHint)
   return (
@@ -438,13 +438,14 @@ export function AgentsSettings(): React.JSX.Element {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <p className="text-xs leading-snug text-fg3">
-          Click any agent to see how to connect it. Brickyard never sees your keys for agent CLIs.
+          Use your provider’s own CLI sign-in, or connect an API endpoint below. Installed does not mean signed in; CLI credentials stay with the CLI.
         </p>
         <Button size="sm" onClick={() => void rescan()} disabled={scanning} className="shrink-0">
           <RefreshCw className={cn(scanning && 'animate-spin')} /> Rescan
         </Button>
       </div>
       <Group title="Agent CLIs">
+        <p className="mb-3 rounded-xl bg-ember/[0.06] p-3 text-xs leading-relaxed text-fg2 ring-1 ring-ember/20">Claude and Codex subscriptions connect through their official CLI login, not an API key. API services bill separately. Brickyard is independent and does not grant provider access.</p>
         <div className="divide-y divide-line overflow-hidden rounded-xl bg-black/30 ring-1 ring-line">
           {clis.map((p) => (
             <ProviderRow key={p.id} p={p} open={open === p.id} onToggle={() => toggle(p.id)} />
