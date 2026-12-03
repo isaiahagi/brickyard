@@ -1,4 +1,4 @@
-import { Check, Info, Palette, RefreshCw, SlidersHorizontal, Users } from 'lucide-react'
+import { Activity, Check, Info, Palette, RefreshCw, SlidersHorizontal, Users } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useState } from 'react'
 import { Button } from '../components/ui/Button'
@@ -8,10 +8,12 @@ import { cn } from '../lib/cn'
 import { ACCENTS, SURFACES, useSettings, type Accent, type Surface, type TextSize } from '../lib/settings'
 import { useStore, type SettingsTab } from '../lib/store'
 import { AgentsSettings } from './AgentsSettings'
+import { UsageStats } from './UsageStats'
 
 const TABS: { id: SettingsTab; name: string; icon: typeof Palette }[] = [
   { id: 'appearance', name: 'Appearance', icon: Palette },
   { id: 'agents', name: 'Agents', icon: Users },
+  { id: 'usage', name: 'Usage & cost', icon: Activity },
   { id: 'behavior', name: 'Behavior', icon: SlidersHorizontal },
   { id: 'about', name: 'About', icon: Info }
 ]
@@ -30,6 +32,7 @@ function Toggle({ on, onChange, title, hint }: { on: boolean; onChange: (v: bool
   return (
     <button
       role="switch"
+      aria-label={title}
       aria-checked={on}
       onClick={() => onChange(!on)}
       className="flex w-full items-center gap-4 rounded-xl px-3 py-2.5 text-left outline-none ring-1 ring-line transition-colors hover:bg-white/[0.03] focus-visible:ring-2 focus-visible:ring-ember/60"
@@ -47,12 +50,20 @@ function Toggle({ on, onChange, title, hint }: { on: boolean; onChange: (v: bool
 
 function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { id: T; name: string }[]; onChange: (v: T) => void; label: string }): React.JSX.Element {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex gap-0.5 rounded-[10px] bg-black/40 p-0.5 ring-1 ring-line">
+    <div role="radiogroup" aria-label={label} onKeyDown={(e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
+      e.preventDefault()
+      const index = options.findIndex((o) => o.id === value)
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? options.length - 1 : (index + (e.key === 'ArrowRight' ? 1 : -1) + options.length) % options.length
+      onChange(options[next].id)
+      e.currentTarget.querySelectorAll<HTMLButtonElement>('button')[next]?.focus()
+    }} className="inline-flex flex-wrap gap-0.5 rounded-[10px] bg-black/40 p-0.5 ring-1 ring-line">
       {options.map((o) => (
         <button
           key={o.id}
           role="radio"
           aria-checked={value === o.id}
+          tabIndex={value === o.id ? 0 : -1}
           onClick={() => onChange(o.id)}
           className={cn(
             'relative h-7 rounded-[8px] px-3 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ember/60',
@@ -144,6 +155,7 @@ function Appearance(): React.JSX.Element {
           <Toggle on={s.glow} onChange={(glow) => s.set({ glow })} title="Glow" hint="The warm light on the home screen and around the message box." />
           <Toggle on={s.grain} onChange={(grain) => s.set({ grain })} title="Film grain" hint="A faint texture over the whole window." />
           <Toggle on={s.reduceMotion} onChange={(reduceMotion) => s.set({ reduceMotion })} title="Reduce motion" hint="Turns off springs, slides and shimmer." />
+          <Toggle on={s.highContrast} onChange={(highContrast) => s.set({ highContrast })} title="Higher contrast" hint="Brighter secondary text and clearer surface boundaries." />
         </div>
       </Section>
     </div>
@@ -156,6 +168,16 @@ function Behavior(): React.JSX.Element {
   const setStudioMcp = useStore((st) => st.setStudioMcp)
   return (
     <div className="space-y-6">
+      <Section title="New conversation access" hint="Applies when you start a new thread. Existing threads keep their access level.">
+        <Segmented label="Default access" value={s.defaultAccess} onChange={(defaultAccess) => s.set({ defaultAccess })} options={[{ id: 'ask', name: 'Plan only' }, { id: 'edit', name: 'Edit' }, { id: 'full', name: 'Full access' }]} />
+        {s.defaultAccess === 'full' && <p className="mt-2 text-xs text-ember-hi">Full access bypasses permission checks. Only use it with backed-up projects.</p>}
+      </Section>
+      <Section title="Conversations">
+        <div className="space-y-1.5">
+          <Toggle on={s.showUsage} onChange={(showUsage) => s.set({ showUsage })} title="Show usage below replies" hint="Display reported tokens and cost. Usage stats remain available when hidden." />
+          <Toggle on={s.confirmDelete} onChange={(confirmDelete) => s.set({ confirmDelete })} title="Confirm conversation deletion" hint="Ask before removing a conversation and its local usage history." />
+        </div>
+      </Section>
       <Section title="Teamwork">
         <div className="space-y-1.5">
           <Toggle
@@ -248,12 +270,13 @@ export function SettingsDialog(): React.JSX.Element {
   const openSettings = useStore((s) => s.openSettings)
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && openSettings(null)} title="Settings" className="h-[560px] w-[720px]">
+    <Dialog open={open} onOpenChange={(o) => !o && openSettings(null)} title="Settings" className="h-[min(720px,88vh)] w-[min(860px,94vw)]">
       <div className="flex min-h-0 flex-1 border-t border-line">
         <nav className="w-[172px] shrink-0 space-y-px border-r border-line p-2">
           {TABS.map((t) => (
             <button
               key={t.id}
+              aria-current={shown === t.id ? 'page' : undefined}
               onClick={() => openSettings(t.id)}
               className={cn(
                 'relative flex h-8 w-full items-center gap-2.5 rounded-[10px] px-2.5 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ember/60',
@@ -268,7 +291,7 @@ export function SettingsDialog(): React.JSX.Element {
         </nav>
         <div className="min-w-0 flex-1 overflow-y-auto p-5">
           <motion.div key={shown} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
-            {shown === 'appearance' ? <Appearance /> : shown === 'agents' ? <AgentsSettings /> : shown === 'behavior' ? <Behavior /> : <About />}
+            {shown === 'appearance' ? <Appearance /> : shown === 'agents' ? <AgentsSettings /> : shown === 'usage' ? <UsageStats /> : shown === 'behavior' ? <Behavior /> : <About />}
           </motion.div>
         </div>
       </div>

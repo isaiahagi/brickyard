@@ -10,6 +10,8 @@ import { isHosted, pickDefault } from './hosted'
 import { getKey } from './keys'
 import { freeOpenCodeModel, listModels } from './models'
 import { cachedProvider, detectProviders, resolveLaunch } from './providers'
+import { validRunRequest } from '../shared/validation'
+import type { AgentEvent } from '../shared/types'
 
 /** Agents that can be handed Brickyard's MCP server per run, and so can call the others. */
 const CAN_LEAD = new Set(['claude', 'codex'])
@@ -44,7 +46,7 @@ async function buildCtx(req: RunRequest): Promise<Ctx> {
 }
 
 
-const running = new Map<string, ChildProcess>()
+const running = new Map<string, ChildProcess | null>()
 const cancelled = new Set<string>()
 
 function killTree(child: ChildProcess): void {
@@ -55,24 +57,48 @@ function killTree(child: ChildProcess): void {
 
 export function cancelRun(threadId: string): void {
   const c = running.get(threadId)
-  if (c) {
+  if (running.has(threadId)) {
     cancelled.add(threadId)
-    killTree(c)
+    if (c) killTree(c)
   }
 }
 
 export function cancelAll(): void {
-  for (const c of running.values()) killTree(c)
+  for (const [id] of running) cancelRun(id)
 }
 
 export async function runTurn(req: RunRequest, emit: Emit): Promise<void> {
+  if (!validRunRequest(req)) {
+    emit({ kind: 'error', message: 'Invalid agent request.' })
+    emit({ kind: 'done' })
+    return
+  }
+  // Reserve synchronously, before detection/model discovery can yield.
+  if (running.has(req.threadId)) return
+  running.set(req.threadId, null)
+  let terminal: Extract<AgentEvent, { kind: 'done' }> = { kind: 'done' }
+  try {
+    await executeTurn(req, (event) => {
+      // A result can arrive before process exit. Keep the thread locked until cleanup.
+      if (event.kind === 'done') terminal = { ...terminal, ...event }
+      else emit(event)
+    })
+  } catch (e) {
+    emit({ kind: 'error', message: e instanceof Error ? e.message : 'The agent could not start.' })
+  } finally {
+    running.delete(req.threadId)
+    cancelled.delete(req.threadId)
+    emit(terminal)
+  }
+}
+
+async function executeTurn(req: RunRequest, emit: Emit): Promise<void> {
   const adapter = ADAPTERS[req.providerId] ?? (isCustomId(req.providerId) ? customAdapter : undefined)
   const fail = (message: string): void => {
     emit({ kind: 'error', message })
     emit({ kind: 'done' })
   }
   if (!adapter) return fail('Brickyard does not have a chat adapter for this provider yet.')
-  if (running.has(req.threadId)) return fail('This thread is already running.')
 
   let info = cachedProvider(req.providerId)
   if (!info) info = (await detectProviders()).find((p) => p.id === req.providerId)
@@ -96,6 +122,7 @@ export async function runTurn(req: RunRequest, emit: Emit): Promise<void> {
     }
   }
   let built: { args: string[]; stdin?: string; env?: Record<string, string> }
+  if (cancelled.has(req.threadId)) return
   try {
     built = adapter.args(req, await buildCtx(req))
   } catch (e) {
@@ -104,6 +131,7 @@ export async function runTurn(req: RunRequest, emit: Emit): Promise<void> {
   const { args, stdin } = built
   const cwd = req.cwd ?? app.getPath('home')
   if (!existsSync(cwd)) return fail(`The project folder no longer exists: ${cwd}`)
+  if (cancelled.has(req.threadId)) return
   let child: ChildProcess
   try {
     // PWD must match cwd: some CLIs (OpenCode) trust PWD, and Brickyard may have been
@@ -164,6 +192,4 @@ export async function runTurn(req: RunRequest, emit: Emit): Promise<void> {
       resolve()
     })
   })
-  running.delete(req.threadId)
-  cancelled.delete(req.threadId)
 }

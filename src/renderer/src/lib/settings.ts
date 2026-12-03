@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import type { Access } from '../../../shared/types'
+import { validatedSettings } from '../../../shared/settings-validation'
 
 export type Accent = 'ember' | 'amber' | 'green' | 'blue' | 'violet' | 'rose'
 export type Surface = 'black' | 'graphite' | 'midnight'
@@ -17,6 +19,10 @@ export interface Settings {
   sendKey: SendKey
   /** Show a notice when GitHub has a newer release. */
   updateCheck: boolean
+  defaultAccess: Access
+  showUsage: boolean
+  confirmDelete: boolean
+  highContrast: boolean
 }
 
 export const DEFAULTS: Settings = {
@@ -28,7 +34,11 @@ export const DEFAULTS: Settings = {
   reduceMotion: false,
   delegate: true,
   sendKey: 'enter',
-  updateCheck: true
+  updateCheck: true,
+  defaultAccess: 'edit',
+  showUsage: true,
+  confirmDelete: true,
+  highContrast: false
 }
 
 /** Each accent is a main hue and a lighter, warmer-or-cooler highlight hue. */
@@ -52,7 +62,10 @@ const KEY = 'brickyard.settings.v1'
 
 function load(): Settings {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+    return validatedSettings(DEFAULTS, JSON.parse(localStorage.getItem(KEY) ?? '{}'), {
+      accent: Object.keys(ACCENTS), surface: Object.keys(SURFACES), textSize: ['sm', 'md', 'lg'],
+      sendKey: ['enter', 'mod-enter'], defaultAccess: ['ask', 'edit', 'full']
+    })
   } catch {
     return DEFAULTS
   }
@@ -73,6 +86,7 @@ export function applySettings(s: Settings): void {
   root.classList.toggle('no-grain', !s.grain)
   root.classList.toggle('no-glow', !s.glow)
   root.classList.toggle('reduce-motion', s.reduceMotion)
+  root.classList.toggle('high-contrast', s.highContrast)
 }
 
 interface SettingsState extends Settings {

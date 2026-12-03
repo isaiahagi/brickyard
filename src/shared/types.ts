@@ -72,6 +72,14 @@ export interface StudioStatus {
 /** ask = read-only planning, edit = may edit files, full = no permission checks. */
 export type Access = 'ask' | 'edit' | 'full'
 
+/** Counts reported by a provider, never estimated from character counts. */
+export interface TokenUsage {
+  inputTokens?: number
+  outputTokens?: number
+  cacheReadTokens?: number
+  cacheWriteTokens?: number
+}
+
 export type AgentEvent =
   | { kind: 'session'; sessionId: string; model?: string }
   | { kind: 'text'; text: string }
@@ -79,7 +87,8 @@ export type AgentEvent =
   | { kind: 'tool'; id: string; name: string; input: unknown }
   | { kind: 'tool_result'; id: string; output: string; isError: boolean }
   | { kind: 'error'; message: string }
-  | { kind: 'done'; costUsd?: number; durationMs?: number }
+  | { kind: 'usage'; usage: TokenUsage; costUsd?: number }
+  | { kind: 'done'; costUsd?: number; durationMs?: number; usage?: TokenUsage }
 
 export interface RunRequest {
   threadId: string
@@ -106,6 +115,8 @@ export interface Message {
   providerId?: ProviderId
   error?: string
   costUsd?: number
+  usage?: TokenUsage
+  model?: string | null
   durationMs?: number
   at: number
 }
@@ -121,6 +132,8 @@ export interface Thread {
   sessionId: string | null
   messages: Message[]
   updatedAt: number
+  pinned?: boolean
+  archived?: boolean
 }
 
 export interface Project {
@@ -132,6 +145,8 @@ export interface Project {
 export interface StoreData {
   projects: Project[]
   threads: Thread[]
+  /** Ephemeral recovery notice returned by main; not conversation content. */
+  recoveryWarning?: string
 }
 
 export interface DirEntry {
@@ -146,6 +161,8 @@ export interface GitChange {
 }
 
 export interface Api {
+  closeWindow(): Promise<void>
+  onBeforeClose(cb: () => Promise<boolean>): () => void
   listProviders(): Promise<ProviderStatus[]>
   studioStatus(): Promise<StudioStatus>
   appInfo(): Promise<{ version: string; dataDir: string }>

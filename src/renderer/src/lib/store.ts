@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { useSettings } from './settings'
+import { discardComposerDraft } from './composer-drafts'
 import type {
   Access,
   AgentEvent,
@@ -14,7 +15,7 @@ import type {
 } from '../../../shared/types'
 
 export type PanelTab = 'files' | 'changes' | 'studio'
-export type SettingsTab = 'appearance' | 'agents' | 'behavior' | 'about'
+export type SettingsTab = 'appearance' | 'agents' | 'behavior' | 'usage' | 'about'
 
 /** Settings for the next thread, and the fallback when no thread is open. */
 interface Draft {
@@ -26,6 +27,12 @@ interface Draft {
 
 interface State {
   ready: boolean
+  startupError: string | null
+  saveStatus: 'idle' | 'saving' | 'saved' | 'error'
+  saveError: string | null
+  notice: string | null
+  saveNow(): Promise<void>
+  dismissNotice(): void
   providers: ProviderStatus[]
   scanning: boolean
   studio: StudioStatus | null
@@ -54,10 +61,13 @@ interface State {
   openThread(id: string | null): void
   newThread(projectId?: string | null): void
   deleteThread(id: string): void
+  renameThread(id: string, title: string): void
+  togglePin(id: string): void
+  setArchived(id: string, archived: boolean): void
   addProject(): Promise<void>
   removeProject(id: string): void
   configure(patch: Partial<Draft>): void
-  send(text: string): void
+  send(text: string): boolean
   cancel(): void
   onEvent(threadId: string, e: AgentEvent): void
 }
@@ -76,12 +86,25 @@ function loadDraft(): Draft {
 }
 
 let initStarted = false
+let eventsSubscribed = false
 let saveTimer: ReturnType<typeof setTimeout> | undefined
+let saveVersion = 0
+async function flushStore(get: () => State, version: number): Promise<void> {
+  const { projects, threads, ready } = get()
+  if (!ready) return
+  try {
+    await window.api.saveStore({ projects, threads })
+    if (version === saveVersion) useStore.setState({ saveStatus: 'saved', saveError: null })
+  } catch {
+    if (version === saveVersion) useStore.setState({ saveStatus: 'error', saveError: 'Changes could not be saved. Keep this window open and retry; your conversations are still in memory.' })
+  }
+}
 function persist(get: () => State): void {
   clearTimeout(saveTimer)
+  const version = ++saveVersion
+  useStore.setState({ saveStatus: 'saving' })
   saveTimer = setTimeout(() => {
-    const { projects, threads } = get()
-    void window.api.saveStore({ projects, threads })
+    void flushStore(get, version)
   }, 400)
 }
 
@@ -99,6 +122,7 @@ function applyEvent(t: Thread, e: AgentEvent): Thread {
   switch (e.kind) {
     case 'session':
       next.sessionId = e.sessionId
+      if (e.model) msg.model = e.model
       break
     case 'text':
     case 'thinking':
@@ -117,8 +141,13 @@ function applyEvent(t: Thread, e: AgentEvent): Thread {
     case 'error':
       msg.error = msg.error ? msg.error + '\n' + e.message : e.message
       break
+    case 'usage':
+      msg.usage = e.usage
+      if (e.costUsd !== undefined) msg.costUsd = e.costUsd
+      break
     case 'done':
-      msg.costUsd = e.costUsd
+      if (e.costUsd !== undefined) msg.costUsd = e.costUsd
+      if (e.usage) msg.usage = e.usage
       msg.durationMs = e.durationMs ?? Date.now() - msg.at
       msg.parts = msg.parts.map((p): Part => (p.type === 'tool' && !p.done ? { ...p, done: true } : p))
       break
@@ -128,6 +157,16 @@ function applyEvent(t: Thread, e: AgentEvent): Thread {
 
 export const useStore = create<State>((set, get) => ({
   ready: false,
+  startupError: null,
+  saveStatus: 'idle',
+  saveError: null,
+  notice: null,
+  async saveNow() {
+    clearTimeout(saveTimer)
+    set({ saveStatus: 'saving' })
+    await flushStore(get, ++saveVersion)
+  },
+  dismissNotice: () => set({ notice: null }),
   providers: [],
   scanning: false,
   studio: null,
@@ -148,21 +187,31 @@ export const useStore = create<State>((set, get) => ({
     // StrictMode mounts twice in dev; a second listener would duplicate every streamed token.
     if (initStarted) return
     initStarted = true
-    window.api.onAgentEvent((id, e) => get().onEvent(id, e))
-    const [data, studio] = await Promise.all([window.api.loadStore(), window.api.studioStatus()])
-    set({ projects: data.projects, threads: data.threads, studio, ready: true })
+    set({ startupError: null })
+    try {
+    if (!eventsSubscribed) {
+      window.api.onAgentEvent((id, e) => get().onEvent(id, e))
+      eventsSubscribed = true
+    }
+    const [data, studio] = await Promise.all([window.api.loadStore(), window.api.studioStatus().catch(() => null)])
+    set({ projects: data.projects, threads: data.threads, studio, ready: true, notice: data.recoveryWarning ?? null })
     void get().rescan()
-    setInterval(() => void window.api.studioStatus().then((s) => set({ studio: s })), 5000)
+    setInterval(() => void window.api.studioStatus().then((s) => set({ studio: s })).catch(() => set({ studio: null })), 5000)
     // Check shortly after launch, then every six hours. GitHub allows 60 unauthenticated calls an hour.
     const auto = (): void => {
       if (useSettings.getState().updateCheck) void get().checkUpdate()
     }
     setTimeout(auto, 4000)
     setInterval(auto, 6 * 60 * 60 * 1000)
+    } catch {
+      initStarted = false
+      set({ startupError: 'Your conversation storage could not be loaded. No empty replacement was saved. Back up the data folder before repairing it, then retry.' })
+    }
   },
 
   async rescan() {
     set({ scanning: true })
+    try {
     const providers = await window.api.listProviders()
     set({ providers, scanning: false })
     // If the saved default isn't usable, fall to the first provider that is.
@@ -170,15 +219,28 @@ export const useStore = create<State>((set, get) => ({
     const ok = (id: ProviderId): boolean => providers.some((p) => p.id === id && p.installed && p.supported)
     if (!ok(d.providerId)) {
       const first = providers.find((p) => p.installed && p.supported)
-      if (first) get().configure({ providerId: first.id, model: null })
+      if (first) {
+        const draft = { ...get().draft, providerId: first.id, model: null }
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+        set({ draft })
+      }
+    }
+    } catch {
+      set({ notice: 'Provider discovery failed. Your existing connections were kept. Try Rescan in Settings → Agents.' })
+    } finally {
+      set({ scanning: false })
     }
   },
 
   setPanel: (panel) => set({ panel }),
   async checkUpdate() {
+    try {
     const r = await window.api.checkUpdate()
     if (!r.error) set({ update: r.update })
     return r
+    } catch {
+      return { current: '', update: null, error: 'Could not check for updates. Try again later.' }
+    }
   },
   dismissUpdate(version) {
     localStorage.setItem('brickyard.dismissedUpdate', version)
@@ -194,12 +256,38 @@ export const useStore = create<State>((set, get) => ({
   openThread: (activeId) => set({ activeId }),
   newThread: (projectId) => {
     set({ activeId: null })
+    get().configure({ access: useSettings.getState().defaultAccess })
     if (projectId !== undefined) get().configure({ projectId })
   },
 
   deleteThread(id) {
-    if (get().running[id]) void window.api.cancel(id)
+    if (get().running[id]) {
+      set({ notice: 'Stop the active run before deleting its conversation.' })
+      return
+    }
+    discardComposerDraft(id)
     set((s) => ({ threads: s.threads.filter((t) => t.id !== id), activeId: s.activeId === id ? null : s.activeId }))
+    persist(get)
+  },
+  renameThread(id, raw) {
+    const title = raw.trim().replace(/\s+/g, ' ').slice(0, 120)
+    if (!title) return
+    set((s) => ({ threads: s.threads.map((t) => t.id === id ? { ...t, title } : t) }))
+    persist(get)
+  },
+  togglePin(id) {
+    set((s) => ({ threads: s.threads.map((t) => t.id === id ? { ...t, pinned: !t.pinned } : t) }))
+    persist(get)
+  },
+  setArchived(id, archived) {
+    if (get().running[id]) {
+      set({ notice: 'Stop the active run before archiving its conversation.' })
+      return
+    }
+    set((s) => ({
+      threads: s.threads.map((t) => t.id === id ? { ...t, archived } : t),
+      activeId: archived && s.activeId === id ? null : s.activeId
+    }))
     persist(get)
   },
 
@@ -226,6 +314,10 @@ export const useStore = create<State>((set, get) => ({
   /** Changes the open thread if there is one, and always the default for new threads. */
   configure(patch) {
     const { activeId } = get()
+    if (activeId && get().running[activeId]) {
+      set({ notice: 'Stop the active run before changing its provider, model or access.' })
+      return
+    }
     set((s) => {
       const draft = { ...s.draft, ...patch }
       localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
@@ -251,10 +343,10 @@ export const useStore = create<State>((set, get) => ({
 
   send(text) {
     const prompt = text.trim()
-    if (!prompt) return
+    if (!prompt || !get().ready) return false
     const s = get()
     let thread = s.threads.find((t) => t.id === s.activeId)
-    if (thread && s.running[thread.id]) return
+    if (thread && s.running[thread.id]) return false
     if (!thread) {
       thread = {
         id: uid(),
@@ -270,7 +362,7 @@ export const useStore = create<State>((set, get) => ({
     }
     const now = Date.now()
     const user: Message = { id: uid(), role: 'user', parts: [{ type: 'text', text: prompt }], at: now }
-    const reply: Message = { id: uid(), role: 'assistant', parts: [], providerId: thread.providerId, at: now }
+    const reply: Message = { id: uid(), role: 'assistant', parts: [], providerId: thread.providerId, model: thread.model, at: now }
     const updated: Thread = { ...thread, messages: [...thread.messages, user, reply], updatedAt: now }
     set((st) => ({
       threads: st.threads.some((t) => t.id === updated.id)
@@ -292,12 +384,16 @@ export const useStore = create<State>((set, get) => ({
       access: updated.access,
       studioMcp: s.studioMcp && !!info?.studioMcp && !!s.studio?.mcpInstalled,
       delegate: useSettings.getState().delegate
+    }).catch(() => {
+      get().onEvent(updated.id, { kind: 'error', message: 'The agent request could not be started. Check your connection settings and try again.' })
+      get().onEvent(updated.id, { kind: 'done' })
     })
+    return true
   },
 
   cancel() {
     const id = get().activeId
-    if (id && get().running[id]) void window.api.cancel(id)
+    if (id && get().running[id]) void window.api.cancel(id).catch(() => set({ notice: 'Could not send the stop request. The agent may still be running.' }))
   },
 
   onEvent(threadId, e) {
@@ -305,7 +401,7 @@ export const useStore = create<State>((set, get) => ({
       threads: s.threads.map((t) => (t.id === threadId ? applyEvent(t, e) : t)),
       running: e.kind === 'done' ? { ...s.running, [threadId]: false } : s.running
     }))
-    if (e.kind === 'done' || e.kind === 'session' || e.kind === 'tool_result') persist(get)
+    if (e.kind === 'done' || e.kind === 'usage' || e.kind === 'session' || e.kind === 'tool_result') persist(get)
   }
 }))
 

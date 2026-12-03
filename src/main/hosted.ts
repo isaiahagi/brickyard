@@ -24,7 +24,7 @@ export const HOSTED: Partial<Record<ProviderId, { key: string; name: string; bas
 export const isHosted = (id: ProviderId): boolean => id in HOSTED || id.startsWith('custom-')
 
 async function getJson(url: string, headers: Record<string, string> = {}, ms = 4000): Promise<unknown> {
-  const res = await fetch(url, { headers, signal: AbortSignal.timeout(ms) })
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(ms), redirect: 'error' })
   if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { status: res.status })
   return res.json()
 }
