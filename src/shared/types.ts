@@ -161,6 +161,7 @@ export interface GitChange {
 }
 
 export interface Api {
+  onBeforeClose(cb: () => Promise<boolean>): () => void
   listProviders(): Promise<ProviderStatus[]>
   studioStatus(): Promise<StudioStatus>
   appInfo(): Promise<{ version: string; dataDir: string }>

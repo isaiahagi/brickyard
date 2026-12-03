@@ -69,6 +69,11 @@ export default function App(): React.JSX.Element {
   useEffect(() => {
     applySettings(useSettings.getState())
     void useStore.getState().init()
+    const offClose = window.api.onBeforeClose(async () => {
+      if (!useStore.getState().ready) return true
+      await useStore.getState().saveNow()
+      return useStore.getState().saveError === null
+    })
     const onKey = (e: KeyboardEvent): void => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
         e.preventDefault()
@@ -79,7 +84,10 @@ export default function App(): React.JSX.Element {
       }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      offClose()
+      window.removeEventListener('keydown', onKey)
+    }
   }, [])
 
   return (

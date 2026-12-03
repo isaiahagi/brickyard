@@ -4,6 +4,7 @@ import { load } from './load-ts.mjs'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { EventEmitter } from 'node:events'
 
 const { validProviderId, validRunRequest } = load('src/shared/validation.ts')
 const request = { threadId: 'thread-1', providerId: 'claude', prompt: 'hi', cwd: null, sessionId: null, model: null, access: 'ask', studioMcp: false, delegate: false }
@@ -90,6 +91,28 @@ test('daily activity distinguishes unknown days from reported zero and excludes 
   assert.equal(days[1].tokens, 0)
   assert.equal(days[1].cost, 0)
   assert.equal(days[1].turns, 1)
+})
+test('normal close waits for a matching renderer save acknowledgement and cleans listeners', () => {
+  const ipcMain = new EventEmitter()
+  const win = new EventEmitter()
+  let token
+  let closed = false
+  win.webContents = { send: (_channel, value) => { token = value } }
+  win.isDestroyed = () => closed
+  win.close = () => {
+    let prevented = false
+    win.emit('close', { preventDefault: () => { prevented = true } })
+    if (!prevented) { closed = true; win.emit('closed') }
+  }
+  const { installCloseGuard } = load('src/main/close-guard.ts', { electron: { ipcMain, dialog: {} } })
+  installCloseGuard(win)
+  win.close()
+  assert.equal(closed, false)
+  ipcMain.emit('app:close-result', { sender: {} }, token, true)
+  assert.equal(closed, false)
+  ipcMain.emit('app:close-result', { sender: win.webContents }, token, true)
+  assert.equal(closed, true)
+  assert.equal(ipcMain.listenerCount('app:close-result'), 0)
 })
 test('large previews are bounded and binary files are rejected', async () => {
   const root = mkdtempSync(join(tmpdir(), 'brickyard-preview-'))

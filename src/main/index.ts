@@ -13,6 +13,7 @@ import { setKey, hasKey } from './keys'
 import { detectProviders, setCustomSource, setKeyCheck, studioStatus } from './providers'
 import { loadStore, saveStore } from './store'
 import { validId, validProviderId, validRunRequest } from '../shared/validation'
+import { installCloseGuard } from './close-guard'
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -28,6 +29,7 @@ function createWindow(): void {
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: true, contextIsolation: true, nodeIntegration: false }
   })
   win.on('ready-to-show', () => win.show())
+  installCloseGuard(win)
   win.webContents.setWindowOpenHandler((d) => {
     if (/^https?:/.test(d.url)) shell.openExternal(d.url)
     return { action: 'deny' }
