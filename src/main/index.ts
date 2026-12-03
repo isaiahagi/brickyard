@@ -3,7 +3,7 @@ import { basename, join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import type { ProviderId, RunRequest, StoreData } from '../shared/types'
 import { cancelAll, cancelRun, runTurn } from './agents'
-import { gitChanges, gitDiff, listDir, readText } from './files'
+import { approveProjectRoot, gitChanges, gitDiff, listDir, readText } from './files'
 import { invalidateModels, listModels } from './models'
 import { checkNvidiaKey } from './hosted'
 import { listCustom, removeCustom, saveCustom, testCustom } from './custom'
@@ -63,6 +63,7 @@ app.whenReady().then(() => {
 
   setKeyCheck((id) => id === 'nvidia' && hasKey('nvidia'))
   setCustomSource(() => listCustom())
+  for (const project of loadStore().projects) approveProjectRoot(project.path)
   ipcMain.handle('custom:list', () => listCustom())
   ipcMain.handle('custom:test', (_e, baseURL: string, apiKey: string | null) => testCustom(String(baseURL ?? ''), apiKey ? String(apiKey) : null))
   ipcMain.handle('custom:save', async (_e, input: CustomProviderInput) => {
@@ -112,6 +113,7 @@ app.whenReady().then(() => {
     const win = BrowserWindow.fromWebContents(e.sender)
     const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory'], title: 'Open a Roblox project folder' })
     if (r.canceled || !r.filePaths[0]) return null
+    approveProjectRoot(r.filePaths[0])
     return { name: basename(r.filePaths[0]), path: r.filePaths[0] }
   })
   ipcMain.handle('agent:run', (e, req: RunRequest) => {

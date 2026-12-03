@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { load } from './load-ts.mjs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 const { validProviderId, validRunRequest } = load('src/shared/validation.ts')
 const request = { threadId: 'thread-1', providerId: 'claude', prompt: 'hi', cwd: null, sessionId: null, model: null, access: 'ask', studioMcp: false, delegate: false }
@@ -27,6 +30,24 @@ test('model discovery coalesces concurrent requests and invalidates after edits'
   assert.equal(calls, 1)
   models.invalidateModels('custom-test')
   assert.equal((await models.listModels('custom-test'))[0].id, 'model-2')
+})
+test('file previews require approved roots and reject escaping directory junctions', async () => {
+  const base = mkdtempSync(join(tmpdir(), 'brickyard-paths-'))
+  try {
+    const project = join(base, 'project')
+    const outside = join(base, 'outside')
+    mkdirSync(project); mkdirSync(outside)
+    writeFileSync(join(project, '..notes.txt'), 'inside')
+    writeFileSync(join(outside, 'secret.txt'), 'outside')
+    symlinkSync(outside, join(project, 'escape'), process.platform === 'win32' ? 'junction' : 'dir')
+    const files = load('src/main/files.ts')
+    assert.ok('error' in await files.readText(project, '..notes.txt'))
+    files.approveProjectRoot(project)
+    assert.equal((await files.readText(project, '..notes.txt')).text, 'inside')
+    assert.ok('error' in await files.readText(project, '../outside/secret.txt'))
+    assert.ok('error' in await files.readText(project, 'escape/secret.txt'))
+    assert.deepEqual(await files.listDir(project, 'escape'), [])
+  } finally { rmSync(base, { recursive: true, force: true }) }
 })
 test('run validation rejects unsafe identities and malformed IPC payloads', () => {
   assert.equal(validRunRequest(request), true)

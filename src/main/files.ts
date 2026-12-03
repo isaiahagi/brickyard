@@ -1,5 +1,6 @@
 import { execFile } from 'child_process'
-import { readdir, readFile, stat } from 'fs/promises'
+import { readdir, readFile, stat, realpath } from 'fs/promises'
+import { realpathSync, statSync } from 'fs'
 import { isAbsolute, join, relative, resolve } from 'path'
 import { promisify } from 'util'
 import type { DirEntry, GitChange } from '../shared/types'
@@ -7,17 +8,33 @@ import type { DirEntry, GitChange } from '../shared/types'
 const run = promisify(execFile)
 const SKIP = new Set(['node_modules', '.git', 'out', 'dist', '.next', 'Packages', 'DevPackages', '.venv', '__pycache__'])
 const MAX = 400_000
+const approvedRoots = new Map<string, string>()
+
+/** Only the main process folder picker and saved project loader may approve roots. */
+export function approveProjectRoot(root: string): void {
+  try {
+    if (typeof root === 'string' && isAbsolute(root) && statSync(root).isDirectory())
+      approvedRoots.set(resolve(root), realpathSync(root))
+  } catch { /* removed or unavailable project */ }
+}
 
 /** Every path from the renderer must stay inside a project root the user opened. */
-function inside(root: string, target: string): string | null {
-  const abs = resolve(root, target)
-  const rel = relative(resolve(root), abs)
-  if (rel.startsWith('..') || isAbsolute(rel)) return null
-  return abs
+async function inside(root: string, target: string): Promise<string | null> {
+  if (typeof root !== 'string' || typeof target !== 'string') return null
+  const canonicalRoot = approvedRoots.get(resolve(root))
+  if (!canonicalRoot) return null
+  try {
+    const abs = await realpath(resolve(root, target))
+    const rel = relative(canonicalRoot, abs)
+    if (rel === '..' || rel.startsWith('..\\') || rel.startsWith('../') || isAbsolute(rel)) return null
+    return abs
+  } catch {
+    return null
+  }
 }
 
 export async function listDir(root: string, dir: string): Promise<DirEntry[]> {
-  const abs = inside(root, dir)
+  const abs = await inside(root, dir)
   if (!abs) return []
   try {
     const items = await readdir(abs, { withFileTypes: true })
@@ -31,7 +48,7 @@ export async function listDir(root: string, dir: string): Promise<DirEntry[]> {
 }
 
 export async function readText(root: string, file: string): Promise<{ text: string; truncated: boolean } | { error: string }> {
-  const abs = inside(root, file)
+  const abs = await inside(root, file)
   if (!abs) return { error: 'Outside the project folder.' }
   try {
     const s = await stat(abs)
@@ -45,6 +62,7 @@ export async function readText(root: string, file: string): Promise<{ text: stri
 }
 
 export async function gitChanges(root: string): Promise<{ repo: boolean; changes: GitChange[] }> {
+  if (!await inside(root, '.')) return { repo: false, changes: [] }
   try {
     const { stdout } = await run('git', ['status', '--porcelain', '-uall'], { cwd: root, timeout: 8000, windowsHide: true, maxBuffer: 4e6 })
     const changes = stdout
@@ -59,7 +77,7 @@ export async function gitChanges(root: string): Promise<{ repo: boolean; changes
 }
 
 export async function gitDiff(root: string, file: string): Promise<string> {
-  const abs = inside(root, file)
+  const abs = await inside(root, file)
   if (!abs) return ''
   try {
     const { stdout } = await run('git', ['diff', 'HEAD', '--no-color', '--', file], { cwd: root, timeout: 8000, windowsHide: true, maxBuffer: 4e6 })
