@@ -49,6 +49,25 @@ test('file previews require approved roots and reject escaping directory junctio
     assert.deepEqual(await files.listDir(project, 'escape'), [])
   } finally { rmSync(base, { recursive: true, force: true }) }
 })
+test('NUL-delimited git status preserves unusual names and consumes rename sources', () => {
+  const { parseGitStatus } = load('src/main/git-status.ts')
+  assert.deepEqual(parseGitStatus('R  new name.ts\0old name.ts\0?? weird\n"file".ts\0'), [
+    { status: 'R', path: 'new name.ts' }, { status: '??', path: 'weird\n"file".ts' }
+  ])
+})
+test('large previews are bounded and binary files are rejected', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'brickyard-preview-'))
+  try {
+    writeFileSync(join(root, 'large.txt'), 'x'.repeat(2_000_000))
+    writeFileSync(join(root, 'binary'), Buffer.from([1, 0, 3]))
+    const files = load('src/main/files.ts')
+    files.approveProjectRoot(root)
+    const preview = await files.readText(root, 'large.txt')
+    assert.equal(preview.text.length, 400_000)
+    assert.equal(preview.truncated, true)
+    assert.match((await files.readText(root, 'binary')).error, /Binary/)
+  } finally { rmSync(root, { recursive: true, force: true }) }
+})
 test('run validation rejects unsafe identities and malformed IPC payloads', () => {
   assert.equal(validRunRequest(request), true)
   for (const providerId of ['__proto__', 'constructor', 'custom-../../secret', '', null])

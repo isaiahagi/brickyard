@@ -1,9 +1,10 @@
 import { execFile } from 'child_process'
-import { readdir, readFile, stat, realpath } from 'fs/promises'
+import { readdir, open, realpath } from 'fs/promises'
 import { realpathSync, statSync } from 'fs'
 import { isAbsolute, join, relative, resolve } from 'path'
 import { promisify } from 'util'
 import type { DirEntry, GitChange } from '../shared/types'
+import { parseGitStatus } from './git-status'
 
 const run = promisify(execFile)
 const SKIP = new Set(['node_modules', '.git', 'out', 'dist', '.next', 'Packages', 'DevPackages', '.venv', '__pycache__'])
@@ -51,11 +52,18 @@ export async function readText(root: string, file: string): Promise<{ text: stri
   const abs = await inside(root, file)
   if (!abs) return { error: 'Outside the project folder.' }
   try {
-    const s = await stat(abs)
-    if (!s.isFile()) return { error: 'Not a file.' }
-    const buf = await readFile(abs)
-    if (buf.subarray(0, 8000).includes(0)) return { error: 'Binary file. Brickyard only previews text.' }
-    return { text: buf.subarray(0, MAX).toString('utf8'), truncated: buf.length > MAX }
+    const handle = await open(abs, 'r')
+    try {
+      const s = await handle.stat()
+      if (!s.isFile()) return { error: 'Not a file.' }
+      const buffer = Buffer.alloc(MAX + 1)
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
+      const buf = buffer.subarray(0, bytesRead)
+      if (buf.subarray(0, 8000).includes(0)) return { error: 'Binary file. Brickyard only previews text.' }
+      return { text: buf.subarray(0, MAX).toString('utf8'), truncated: s.size > MAX || bytesRead > MAX }
+    } finally {
+      await handle.close()
+    }
   } catch (e) {
     return { error: (e as Error).message }
   }
@@ -64,12 +72,8 @@ export async function readText(root: string, file: string): Promise<{ text: stri
 export async function gitChanges(root: string): Promise<{ repo: boolean; changes: GitChange[] }> {
   if (!await inside(root, '.')) return { repo: false, changes: [] }
   try {
-    const { stdout } = await run('git', ['status', '--porcelain', '-uall'], { cwd: root, timeout: 8000, windowsHide: true, maxBuffer: 4e6 })
-    const changes = stdout
-      .split(/\r?\n/)
-      .filter(Boolean)
-      .slice(0, 400)
-      .map((l) => ({ status: l.slice(0, 2).trim() || '?', path: l.slice(3).replace(/^"|"$/g, '') }))
+    const { stdout } = await run('git', ['status', '--porcelain', '-z', '-uall'], { cwd: root, timeout: 8000, windowsHide: true, maxBuffer: 4e6 })
+    const changes = parseGitStatus(stdout)
     return { repo: true, changes }
   } catch {
     return { repo: false, changes: [] }
@@ -82,6 +86,10 @@ export async function gitDiff(root: string, file: string): Promise<string> {
   try {
     const { stdout } = await run('git', ['diff', 'HEAD', '--no-color', '--', file], { cwd: root, timeout: 8000, windowsHide: true, maxBuffer: 4e6 })
     if (stdout.trim()) return stdout
+    try {
+      await run('git', ['ls-files', '--error-unmatch', '--', file], { cwd: root, timeout: 8000, windowsHide: true })
+      return '' // tracked and unchanged, not an all-added untracked file
+    } catch { /* untracked */ }
     // Untracked file: show it as all additions.
     const r = await readText(root, file)
     if ('text' in r) return r.text.split('\n').map((l) => '+' + l).join('\n')
