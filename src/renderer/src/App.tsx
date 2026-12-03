@@ -11,6 +11,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { applySettings, useSettings } from './lib/settings'
 import { RightPanel } from './features/RightPanel'
 import { Sidebar } from './features/Sidebar'
+import { AppNotices } from './features/AppNotices'
 
 const PANELS: { id: PanelTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'files', label: 'Files', icon: FolderTree },
@@ -85,6 +86,7 @@ export default function App(): React.JSX.Element {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar />
+        <AppNotices />
         <div className="flex min-h-0 flex-1 pb-2 pr-2">
           <main className="stage relative min-w-0 flex-1 overflow-hidden rounded-2xl">{ready && (
               <ErrorBoundary>

@@ -103,6 +103,7 @@ export function Sidebar(): React.JSX.Element {
   const threads = useStore((s) => s.threads)
   const studio = useStore((s) => s.studio)
   const providers = useStore((s) => s.providers)
+  const saveStatus = useStore((s) => s.saveStatus)
   const [query, setQuery] = useState('')
   const { newThread, addProject, removeProject, setPanel, openSettings } = useStore.getState()
 
@@ -153,6 +154,7 @@ export function Sidebar(): React.JSX.Element {
       </div>
 
       <div className="shrink-0 space-y-px border-t border-line p-2.5">
+        <div role="status" className="px-2 pb-1 text-[10px] text-fg3">{saveStatus === 'saving' ? 'Saving changes…' : saveStatus === 'saved' ? 'Saved on this device' : saveStatus === 'error' ? 'Not saved — retry above' : 'Stored on this device'}</div>
         <button onClick={() => openSettings('usage')} className="flex h-8 w-full items-center gap-2.5 rounded-[10px] px-2 text-[13px] text-fg2 outline-none transition-colors hover:bg-white/[0.05] hover:text-fg focus-visible:ring-2 focus-visible:ring-ember/60">
           <Activity className="size-3.5" /> Usage & cost
         </button>

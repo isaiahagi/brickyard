@@ -26,6 +26,11 @@ interface Draft {
 
 interface State {
   ready: boolean
+  saveStatus: 'idle' | 'saving' | 'saved' | 'error'
+  saveError: string | null
+  notice: string | null
+  saveNow(): Promise<void>
+  dismissNotice(): void
   providers: ProviderStatus[]
   scanning: boolean
   studio: StudioStatus | null
@@ -77,11 +82,23 @@ function loadDraft(): Draft {
 
 let initStarted = false
 let saveTimer: ReturnType<typeof setTimeout> | undefined
+let saveVersion = 0
+async function flushStore(get: () => State, version: number): Promise<void> {
+  const { projects, threads, ready } = get()
+  if (!ready) return
+  try {
+    await window.api.saveStore({ projects, threads })
+    if (version === saveVersion) useStore.setState({ saveStatus: 'saved', saveError: null })
+  } catch {
+    if (version === saveVersion) useStore.setState({ saveStatus: 'error', saveError: 'Changes could not be saved. Keep this window open and retry; your conversations are still in memory.' })
+  }
+}
 function persist(get: () => State): void {
   clearTimeout(saveTimer)
+  const version = ++saveVersion
+  useStore.setState({ saveStatus: 'saving' })
   saveTimer = setTimeout(() => {
-    const { projects, threads } = get()
-    void window.api.saveStore({ projects, threads })
+    void flushStore(get, version)
   }, 400)
 }
 
@@ -134,6 +151,15 @@ function applyEvent(t: Thread, e: AgentEvent): Thread {
 
 export const useStore = create<State>((set, get) => ({
   ready: false,
+  saveStatus: 'idle',
+  saveError: null,
+  notice: null,
+  async saveNow() {
+    clearTimeout(saveTimer)
+    set({ saveStatus: 'saving' })
+    await flushStore(get, ++saveVersion)
+  },
+  dismissNotice: () => set({ notice: null }),
   providers: [],
   scanning: false,
   studio: null,
