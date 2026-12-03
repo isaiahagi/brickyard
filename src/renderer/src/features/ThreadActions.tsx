@@ -1,4 +1,4 @@
-import { MoreHorizontal, Pencil, Pin, Trash2 } from 'lucide-react'
+import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Pin, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import type { Thread } from '../../../shared/types'
 import { Dialog, Popover } from '../components/ui/Overlays'
@@ -21,6 +21,9 @@ export function ThreadActions({ thread }: { thread: Thread }): React.JSX.Element
       }>
         <button className={row} onClick={() => close(() => { setTitle(thread.title); setRenaming(true) })}><Pencil className="size-3.5" /> Rename</button>
         <button className={row} onClick={() => close(() => useStore.getState().togglePin(thread.id))}><Pin className="size-3.5" /> {thread.pinned ? 'Unpin' : 'Pin conversation'}</button>
+        <button className={row} disabled={running} onClick={() => close(() => useStore.getState().setArchived(thread.id, !thread.archived))}>
+          {thread.archived ? <ArchiveRestore className="size-3.5" /> : <Archive className="size-3.5" />}{thread.archived ? 'Restore conversation' : 'Archive conversation'}
+        </button>
         <button disabled={running} title={running ? 'Stop the run before deleting' : undefined} className={row + ' text-bad'} onClick={() => close(() => {
           if (!useSettings.getState().confirmDelete || window.confirm(`Delete "${thread.title}"? Its local usage history will also be removed.`)) useStore.getState().deleteThread(thread.id)
         })}><Trash2 className="size-3.5" /> Delete conversation</button>

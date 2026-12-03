@@ -63,6 +63,7 @@ interface State {
   deleteThread(id: string): void
   renameThread(id: string, title: string): void
   togglePin(id: string): void
+  setArchived(id: string, archived: boolean): void
   addProject(): Promise<void>
   removeProject(id: string): void
   configure(patch: Partial<Draft>): void
@@ -276,6 +277,17 @@ export const useStore = create<State>((set, get) => ({
   },
   togglePin(id) {
     set((s) => ({ threads: s.threads.map((t) => t.id === id ? { ...t, pinned: !t.pinned } : t) }))
+    persist(get)
+  },
+  setArchived(id, archived) {
+    if (get().running[id]) {
+      set({ notice: 'Stop the active run before archiving its conversation.' })
+      return
+    }
+    set((s) => ({
+      threads: s.threads.map((t) => t.id === id ? { ...t, archived } : t),
+      activeId: archived && s.activeId === id ? null : s.activeId
+    }))
     persist(get)
   },
 

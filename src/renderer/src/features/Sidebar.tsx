@@ -97,11 +97,12 @@ export function Sidebar(): React.JSX.Element {
   const providers = useStore((s) => s.providers)
   const saveStatus = useStore((s) => s.saveStatus)
   const [query, setQuery] = useState('')
+  const [showArchived, setShowArchived] = useState(false)
   const { newThread, addProject, removeProject, setPanel, openSettings } = useStore.getState()
 
   const term = query.trim().toLowerCase()
-  const sorted = threads.filter((t) => !term || t.title.toLowerCase().includes(term) ||
-    t.messages.some((m) => m.parts.some((p) => p.type === 'text' && p.text.toLowerCase().includes(term))))
+  const sorted = threads.filter((t) => !!t.archived === showArchived && (!term || t.title.toLowerCase().includes(term) ||
+    t.messages.some((m) => m.parts.some((p) => p.type === 'text' && p.text.toLowerCase().includes(term)))))
     .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || b.updatedAt - a.updatedAt)
   const loose = sorted.filter((t) => !t.projectId || !projects.some((p) => p.id === t.projectId))
   const ready = providers.filter((p) => p.installed && p.supported)
@@ -123,6 +124,9 @@ export function Sidebar(): React.JSX.Element {
           <input aria-label="Search conversations" placeholder="Search conversations…" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQuery('') }} className="selectable h-9 w-full rounded-xl bg-white/[0.025] pl-8 pr-8 text-xs outline-none ring-1 ring-line placeholder:text-fg3 focus:ring-ember/60" />
           {query && <button aria-label="Clear search" onClick={() => setQuery('')} className="absolute right-1 top-1 grid size-7 place-items-center rounded-lg text-fg3 hover:text-fg"><X className="size-3.5" /></button>}
         </div>
+        <button aria-pressed={showArchived} onClick={() => setShowArchived(!showArchived)} className="mt-2 w-full rounded-md px-2 py-1 text-left text-[11px] text-fg3 outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-ember/60">
+          {showArchived ? '← Back to conversations' : `Archived conversations (${threads.filter((t) => t.archived).length})`}
+        </button>
       </div>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-2.5 pb-3 pt-2">

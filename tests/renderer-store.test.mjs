@@ -87,3 +87,13 @@ test('conversation metadata edits keep messages and block deletion during runs',
   assert.equal(thread.pinned, true)
   assert.equal(thread.messages[0].id, 'm')
 })
+test('archiving is reversible and keeps conversation usage data', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const store = storeWith({})
+  store.setState({ activeId: 't', threads: [{ id: 't', messages: [{ costUsd: 1.5 }] }] })
+  store.getState().setArchived('t', true)
+  assert.equal(store.getState().activeId, null)
+  assert.equal(store.getState().threads[0].archived, true)
+  store.getState().setArchived('t', false)
+  assert.equal(store.getState().threads[0].messages[0].costUsd, 1.5)
+})
