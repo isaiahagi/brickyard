@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import type { Access, AgentEvent, ProviderId, RunRequest } from '../shared/types'
+import { addUsage, normalizeUsage, reportedNumber } from '../shared/usage'
 import { HOSTED, hostedRun, type HostDef } from './hosted'
 import { ownStudioServers, studioServer } from './providers'
 
@@ -117,7 +118,7 @@ const claude: Adapter = {
     } else if (o.type === 'result') {
       if (o.is_error || (o.subtype && o.subtype !== 'success'))
         emit({ kind: 'error', message: o.result || o.error || `Claude stopped: ${o.subtype}` })
-      emit({ kind: 'done', costUsd: o.total_cost_usd, durationMs: o.duration_ms })
+      emit({ kind: 'done', costUsd: reportedNumber(o.total_cost_usd), durationMs: o.duration_ms, usage: normalizeUsage(o.usage) })
       st.done = true
     }
   }
@@ -197,7 +198,7 @@ const codex: Adapter = {
       emit({ kind: 'done' })
       st.done = true
     } else if (o.type === 'turn.completed') {
-      emit({ kind: 'done' })
+      emit({ kind: 'done', usage: normalizeUsage(o.usage) })
       st.done = true
     }
   }
@@ -224,7 +225,11 @@ const gemini: Adapter = {
     else if (o.type === 'error') emit({ kind: 'error', message: str(o.message ?? o.error) })
     else if (o.type === 'result') {
       if (o.status && o.status !== 'success') emit({ kind: 'error', message: str(o.error?.message ?? o.error ?? o.status) })
-      emit({ kind: 'done', durationMs: o.stats?.duration_ms })
+      emit({ kind: 'done', durationMs: o.stats?.duration_ms, usage: normalizeUsage({
+        input_tokens: o.stats?.input_tokens,
+        output_tokens: o.stats?.output_tokens,
+        cached_input_tokens: o.stats?.cached
+      }) })
       st.done = true
     }
   }
@@ -257,6 +262,21 @@ const opencode: Adapter = {
       emit({ kind: 'tool', id, name: p.tool, input: p.state?.input })
       if (p.state?.status === 'completed' || p.state?.status === 'error')
         emit({ kind: 'tool_result', id, output: str(p.state.output ?? p.state.error ?? ''), isError: p.state.status === 'error' })
+    } else if (o.type === 'step_finish' && p) {
+      // OpenCode emits per-step counts, not turn totals. Ignore replayed step ids.
+      if (!st.usageSteps) st.usageSteps = new Set<string>()
+      if (p.id && st.usageSteps.has(p.id)) return
+      if (p.id) st.usageSteps.add(p.id)
+      const usage = normalizeUsage({
+        input_tokens: typeof p.tokens?.input === 'number'
+          ? p.tokens.input + (p.tokens.cache?.read ?? 0) + (p.tokens.cache?.write ?? 0) : undefined,
+        output_tokens: p.tokens?.output,
+        cached_input_tokens: p.tokens?.cache?.read
+      })
+      if (usage) st.usage = addUsage(st.usage, usage)
+      const cost = reportedNumber(p.cost)
+      if (cost !== undefined) st.cost = (st.cost ?? 0) + cost
+      if (st.usage || st.cost !== undefined) emit({ kind: 'usage', usage: st.usage ?? {}, costUsd: st.cost })
     } else if (o.type === 'error') emit({ kind: 'error', message: o.error?.message ?? o.error?.data?.message ?? str(o.error) })
   }
 }
